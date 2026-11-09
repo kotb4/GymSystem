@@ -1,6 +1,6 @@
 import { errConflict, errNotFound, errValidation } from "@/core/errors";
 import { assertNonNegativeInteger } from "@/core/money";
-import { requirePermission, type ServiceActor } from "@/core/permissions";
+import { requirePermission, requireAnyPermission, roleHasPermission, type ServiceActor } from "@/core/permissions";
 import type { Db, Row } from "@/db/engine";
 import { nowStamp } from "@/core/dates";
 import { insertLedgerEntry } from "./payments.service";
@@ -568,11 +568,16 @@ export async function createSale(db: Db, actor: ServiceActor, input: CreateSaleI
     assertDepartmentAccess(actor, memberDepartmentById(db, String(input.memberId)));
   }
 
+  const productIds = Array.from(new Set(items.map((i) => i.productId)));
+  const placeholders = productIds.map(() => "?").join(", ");
+  const productRows = db.all<Row>(
+    `SELECT id, name, sku, price_minor, cost_minor, stock_qty, is_active FROM products WHERE id IN (${placeholders})`,
+    productIds,
+  );
+  const productMap = new Map(productRows.map((r) => [str(r.id), r]));
+
   const lines = items.map((i) => {
-    const pRow = db.first<Row>(
-      "SELECT id, name, sku, price_minor, cost_minor, stock_qty, is_active FROM products WHERE id = ?",
-      [i.productId],
-    );
+    const pRow = productMap.get(str(i.productId));
     if (!pRow) throw errNotFound("errors.store.productNotFound");
     if (num(pRow.is_active, 1) !== 1) throw errValidation("errors.store.productInactive");
     const qty = Math.floor(Number(i.qty));
@@ -596,9 +601,16 @@ export async function createSale(db: Db, actor: ServiceActor, input: CreateSaleI
   const totalMinor = itemsTotalMinor - discountMinor;
 
   const allowNegative = readSetting(db, SETTING_KEYS.allowNegativeStock) === "1";
-  for (const l of lines) {
-    if (!allowNegative && l.qty > l.stockQty) {
-      throw errValidation("errors.store.insufficientStock", { product: l.productName, available: l.stockQty });
+  if (!allowNegative) {
+    const totalQtyByProduct = new Map<string, number>();
+    for (const l of lines) {
+      totalQtyByProduct.set(l.productId, (totalQtyByProduct.get(l.productId) ?? 0) + l.qty);
+    }
+    for (const l of lines) {
+      const requested = totalQtyByProduct.get(l.productId) ?? l.qty;
+      if (requested > l.stockQty) {
+        throw errValidation("errors.store.insufficientStock", { product: l.productName, available: l.stockQty });
+      }
     }
   }
 
@@ -1146,7 +1158,7 @@ export async function repayStoreDebt(
     insertLedgerEntry(db, {
       entryType: "payment",
       refTable: "store_debts",
-      refId: repaymentId,
+      refId: `${debt.id}-${repaymentId}`,
       memberId: debt.member_id == null ? null : String(debt.member_id),
       methodCode: input.methodCode,
       direction: 1,
@@ -1167,8 +1179,8 @@ export async function repayStoreDebt(
 export interface StoreStats {
   salesCount: number;
   revenueMinor: number;
-  costMinor: number;
-  grossProfitMinor: number;
+  costMinor: number | null;
+  grossProfitMinor: number | null;
   creditOpenCount: number;
   creditOpenMinor: number;
   lowStockCount: number;
@@ -1179,7 +1191,8 @@ export function getStoreStats(
   actor: ServiceActor,
   range: { fromKey: string; toKey: string },
 ): StoreStats {
-  requirePermission(actor, "store.profit");
+  requireAnyPermission(actor, ["store.profit", "store.view"]);
+  const canSeeProfit = roleHasPermission(actor.roleId, "store.profit");
   const from = `${range.fromKey} 00:00:00`;
   const to = `${range.toKey} 23:59:59`;
   const agg = db.first<Row>(
@@ -1201,12 +1214,13 @@ export function getStoreStats(
   const returnRev = num(returns?.rev);
   const returnCost = num(returns?.cost);
   const revenueMinor = saleRev - returnRev;
-  const costMinor = saleCost - returnCost;
+  const costMinor = canSeeProfit ? saleCost - returnCost : null;
+  const grossProfitMinor = canSeeProfit ? revenueMinor - (costMinor ?? 0) : null;
   return {
     salesCount: num(agg?.cnt),
     revenueMinor,
     costMinor,
-    grossProfitMinor: revenueMinor - costMinor,
+    grossProfitMinor,
     creditOpenCount: num(credit?.cnt),
     creditOpenMinor: num(credit?.rem),
     lowStockCount: lowStock,

@@ -180,10 +180,10 @@ function sumBetween(
 ): { inMinor: number; outMinor: number; refunds: number; payments: number } {
   const row = db.first<{ inflow: number; outflow: number; refunds: number; pay_count: number }>(
     `SELECT
-      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
-      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
+      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
+      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds,
-      COALESCE(SUM(CASE WHEN l.entry_type = 'payment' THEN 1 ELSE 0 END), 0) AS pay_count
+      COALESCE(SUM(CASE WHEN l.entry_type = 'payment' AND l.ref_table != 'cash_sessions' THEN 1 ELSE 0 END), 0) AS pay_count
     FROM financial_ledger l
     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
     LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
@@ -209,8 +209,8 @@ function methodBreakdown(db: Db, fromStamp: string, toStamp: string): MethodBrea
     outflow: number;
   }>(
     `SELECT l.method_code, pm.label_ar AS label_ar,
-      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
-      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow
+      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
+      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow
     FROM financial_ledger l
     LEFT JOIN payment_methods pm ON pm.code = l.method_code
     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
@@ -370,13 +370,15 @@ export function getPaymentMethodsBreakdown(
 export function getFinanceOverview(
   db: Db,
   actor: ServiceActor,
-  todayKeyStr: string,
-  monthStartKey: string,
+  todayKeyStr: string = todayKey(),
+  monthStartKey: string = `${todayKey().slice(0, 7)}-01`,
 ): FinanceOverview {
   requirePermission(actor, "payments.view");
+  const safeToday = todayKeyStr && todayKeyStr.trim() !== "" ? todayKeyStr.trim() : todayKey();
+  const safeMonth = monthStartKey && monthStartKey.trim() !== "" ? monthStartKey.trim() : `${safeToday.slice(0, 7)}-01`;
   const endStamp = nowStamp();
-  const today = sumBetween(db, dayStartStamp(todayKeyStr), endStamp);
-  const month = sumBetween(db, dayStartStamp(monthStartKey), endStamp);
+  const today = sumBetween(db, dayStartStamp(safeToday), endStamp);
+  const month = sumBetween(db, dayStartStamp(safeMonth), endStamp);
   return {
     todayInMinor: today.inMinor,
     todayOutMinor: today.outMinor,

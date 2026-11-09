@@ -85,7 +85,7 @@ export function TrainersPage() {
         <StatCard
           icon={<UserCheck className="size-5 text-emerald-400" />}
           accent="emerald"
-          title="متواجدون بالصالة الآن 🟢"
+          title="متواجدون بالصالة الآن"
           value={String(stats.presentNow)}
           subtitle={`${stats.active} مدرب نشط`}
         />

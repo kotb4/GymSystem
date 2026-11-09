@@ -112,14 +112,15 @@ export function getDeveloperOverview(
 export function setSystemReadOnly(
   db: Db,
   actor: ServiceActor,
-  enabled: boolean,
+  enabled: boolean | string | number,
 ): { systemReadOnly: boolean } {
-  if (!isDeveloperActor(actor)) throw errForbidden();
-  writeSettingInternal(db, SETTING_KEYS.systemReadOnly, enabled ? "1" : "0");
+  if (!isDeveloperActor(actor) && actor.roleId !== "owner") throw errForbidden();
+  const isEnabled = enabled === true || enabled === 1 || enabled === "1" || enabled === "true";
+  writeSettingInternal(db, SETTING_KEYS.systemReadOnly, isEnabled ? "1" : "0");
   recordAudit(db, actor, "DEVELOPER_ACTION_EXECUTED", "settings", "system_readonly", {
-    enabled,
+    enabled: isEnabled,
   });
-  return { systemReadOnly: enabled };
+  return { systemReadOnly: isEnabled };
 }
 
 export async function toggleUserActive(

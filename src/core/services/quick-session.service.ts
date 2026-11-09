@@ -68,7 +68,7 @@ export function createQuickSession(
   if (input.priceMinor < 0) {
     throw errValidation("errors.quickSession.priceInvalid");
   }
-  if (input.paidAmountMinor < 0 || input.paidAmountMinor > input.priceMinor) {
+  if (input.paidAmountMinor < 0 || (input.paidAmountMinor !== input.priceMinor && input.paidAmountMinor !== 0)) {
     throw errValidation("errors.quickSession.paidInvalid");
   }
   if (!input.methodCode) {
@@ -350,7 +350,7 @@ export function createQuickSession(
           input.methodCode,
           1,
           input.paidAmountMinor,
-          `${sessionDate} ${stamp.slice(11)}`,
+          stamp,
           actor.userId,
           stamp,
         ],

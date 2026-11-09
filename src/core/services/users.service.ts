@@ -1,6 +1,6 @@
 import { hashPassword, assessPasswordStrength } from "@/core/auth/password";
 import { errConflict, errForbidden, errNotFound, errValidation } from "@/core/errors";
-import { requirePermission, requireAnyPermission, ROLES, type RoleId, type ServiceActor } from "@/core/permissions";
+import { requirePermission, requireAnyPermission, roleHasPermission, ROLES, type RoleId, type ServiceActor } from "@/core/permissions";
 import { nowStamp } from "@/core/dates";
 import type { Db, Row } from "@/db/engine";
 import { recordAudit } from "./audit.service";
@@ -114,13 +114,16 @@ function assertValidNewUser(input: CreateUserInput): void {
 
 export function listUsers(db: Db, actor: ServiceActor): PublicUser[] {
   requireAnyPermission(actor, ["users.view", "reports.view", "payments.view", "expenses.view", "cash.open", "cash.close"]);
+  const hasUsersView = actor.roleId === "owner" || roleHasPermission(actor.roleId, "users.view");
   const isDev = isDeveloperActor(actor);
   const sql = isDev
     ? "SELECT * FROM users ORDER BY created_at ASC"
     : "SELECT * FROM users WHERE COALESCE(is_developer, 0) = 0 ORDER BY created_at ASC";
-  return db
+  const users = db
     .all<UserRow>(sql)
     .map(toPublicUser);
+  if (hasUsersView) return users;
+  return users.map((u) => ({ ...u, email: null, phone: null }));
 }
 
 export async function createUser(db: Db, actor: ServiceActor, input: CreateUserInput): Promise<PublicUser> {

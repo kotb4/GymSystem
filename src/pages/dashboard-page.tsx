@@ -319,7 +319,7 @@ export function DashboardPage() {
             {/* KPI 1: Net Cash Flow Today */}
             <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-[#0A131A] to-[#0A1017] p-4.5 shadow-sm space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">صافي إيرادات الخزينة</span>
+                <span className="text-xs font-bold text-slate-400">{t("dashboard.kpiNetIncomeTitle")}</span>
                 <span className="size-8 rounded-xl bg-emerald-500/20 text-emerald-400 grid place-items-center">
                   <Banknote className="size-4" />
                 </span>
@@ -329,7 +329,7 @@ export function DashboardPage() {
                   {finance ? formatMinor(finance.net.current) : formatMinor(0)}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  إجمالي المحصل نقداً بعد المصروفات
+                  {t("dashboard.kpiNetIncomeSubtitle")}
                 </p>
               </div>
             </div>

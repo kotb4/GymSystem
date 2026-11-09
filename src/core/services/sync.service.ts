@@ -100,6 +100,8 @@ export interface SyncPushResult {
 export interface SyncPullResult {
   ok: boolean;
   timestamp: string;
+  hasMore?: boolean;
+  cursor?: string | null;
   updates: {
     members: Row[];
     cards: Row[];
@@ -443,6 +445,7 @@ export async function getOutgoingPull(
   db: Db,
   secret: string | null | undefined,
   since: string | null | undefined,
+  limit = 500,
 ): Promise<SyncPullResult> {
   if (!validateSyncSecret(db, secret)) {
     throw errForbidden();
@@ -450,40 +453,77 @@ export async function getOutgoingPull(
 
   const effectiveSince = since || "1970-01-01T00:00:00.000Z";
   const now = nowStamp();
+  const batchLimit = limit > 0 ? limit : 500;
 
   const members = db.all<Row>(
-    "SELECT * FROM members WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT 500",
-    [effectiveSince, effectiveSince],
+    "SELECT * FROM members WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT ?",
+    [effectiveSince, effectiveSince, batchLimit],
   );
 
   const cards = db.all<Row>(
-    "SELECT * FROM cards WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT 500",
-    [effectiveSince, effectiveSince],
+    "SELECT * FROM cards WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT ?",
+    [effectiveSince, effectiveSince, batchLimit],
   );
 
   const subscriptions = db.all<Row>(
-    "SELECT * FROM member_subscriptions WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT 500",
-    [effectiveSince, effectiveSince],
+    "SELECT * FROM member_subscriptions WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT ?",
+    [effectiveSince, effectiveSince, batchLimit],
   );
 
   const attendance = db.all<Row>(
-    "SELECT * FROM attendance WHERE checkin_at > ? ORDER BY checkin_at ASC LIMIT 500",
-    [effectiveSince],
+    "SELECT * FROM attendance WHERE checkin_at > ? ORDER BY checkin_at ASC LIMIT ?",
+    [effectiveSince, batchLimit],
   );
 
   const payments = db.all<Row>(
-    "SELECT * FROM payments WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT 500",
-    [effectiveSince, effectiveSince],
+    "SELECT * FROM payments WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT ?",
+    [effectiveSince, effectiveSince, batchLimit],
   );
 
   const plans = db.all<Row>(
-    "SELECT * FROM membership_plans WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT 500",
-    [effectiveSince, effectiveSince],
+    "SELECT * FROM membership_plans WHERE updated_at > ? OR created_at > ? ORDER BY updated_at ASC LIMIT ?",
+    [effectiveSince, effectiveSince, batchLimit],
   );
+
+  const getTableMaxTs = (rows: Row[], tsField = "updated_at") => {
+    let max: string | null = null;
+    for (const r of rows) {
+      const primary = r[tsField] ? String(r[tsField]) : "";
+      const created = r.created_at ? String(r.created_at) : "";
+      const ts = primary && created ? (primary > created ? primary : created) : (primary || created || "");
+      if (ts && (!max || ts > max)) max = ts;
+    }
+    return max;
+  };
+
+  const tableResults = [
+    { maxTs: getTableMaxTs(members), hitLimit: members.length >= batchLimit },
+    { maxTs: getTableMaxTs(cards), hitLimit: cards.length >= batchLimit },
+    { maxTs: getTableMaxTs(subscriptions), hitLimit: subscriptions.length >= batchLimit },
+    { maxTs: getTableMaxTs(attendance, "checkin_at"), hitLimit: attendance.length >= batchLimit },
+    { maxTs: getTableMaxTs(payments), hitLimit: payments.length >= batchLimit },
+    { maxTs: getTableMaxTs(plans), hitLimit: plans.length >= batchLimit },
+  ];
+
+  const hasMore = tableResults.some((t) => t.hitLimit);
+  let cursor: string = now;
+
+  if (hasMore) {
+    const limitsMaxTs = tableResults
+      .filter((t) => t.hitLimit && t.maxTs)
+      .map((t) => t.maxTs!);
+    if (limitsMaxTs.length > 0) {
+      cursor = limitsMaxTs.reduce((min, ts) => (ts < min ? ts : min));
+    } else {
+      cursor = effectiveSince;
+    }
+  }
 
   return {
     ok: true,
     timestamp: now,
+    hasMore,
+    cursor,
     updates: {
       members,
       cards,
@@ -494,6 +534,8 @@ export async function getOutgoingPull(
     },
   };
 }
+
+export const getPullUpdates = getOutgoingPull;
 
 /**
  * Replica branch executes one full push-pull synchronization cycle.
@@ -591,75 +633,96 @@ export async function performSyncCycle(
     }
 
     // 2. PULL PHASE
-    const pullUrl = `${remoteUrl}/api/sync/pull`;
-    const pullRes = await fetch(pullUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-sync-secret": config.syncSecret,
-        "User-Agent": "GymGate-Sync/1.0",
-      },
-      signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({
-        branchId: config.branchId,
-        branchName: config.branchName,
-        branchPrefix: config.branchPrefix,
-        since: config.lastPullAt,
-      }),
-    });
+    let pullSince = config.lastPullAt;
+    let keepPulling = true;
+    let pullIterations = 0;
+    const MAX_PULL_ITERATIONS = 50;
 
-    if (!pullRes.ok) {
-      const rawText = await pullRes.text().catch(() => "");
-      if (pullRes.status === 403) {
-        throw new Error("رمز أمان المزامنة غير صحيح أو غير متطابق مع الفرع الرئيسي");
-      } else if (pullRes.status === 502) {
-        throw new Error("تعذر الوصول للفرع الرئيسي عبر Cloudflare (502 Bad Gateway) - تأكد أن النفق والسيرفر يعملان");
-      } else if (pullRes.status === 521) {
-        throw new Error("الفرع الرئيسي متوقف أو مغلق خلف نفق Cloudflare (521)");
-      } else if (pullRes.status === 522 || pullRes.status === 524) {
-        throw new Error("انتهت مهلة استجابة نفق Cloudflare مع السيرفر الرئيسي (522/524)");
-      }
-      const cleanSnippet = rawText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 150);
-      throw new Error(`Pull failed with HTTP ${pullRes.status}${cleanSnippet ? ": " + cleanSnippet : ""}`);
-    }
+    while (keepPulling && pullIterations < MAX_PULL_ITERATIONS) {
+      pullIterations++;
+      const pullUrl = `${remoteUrl}/api/sync/pull`;
+      const pullRes = await fetch(pullUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sync-secret": config.syncSecret,
+          "User-Agent": "GymGate-Sync/1.0",
+        },
+        signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({
+          branchId: config.branchId,
+          branchName: config.branchName,
+          branchPrefix: config.branchPrefix,
+          since: pullSince,
+        }),
+      });
 
-    const pullRaw = (await pullRes.json()) as unknown;
-    const pullJson: SyncPullResult = (
-      typeof pullRaw === "object" && pullRaw !== null && "result" in pullRaw
-        ? (pullRaw as { result: SyncPullResult }).result
-        : pullRaw
-    ) as SyncPullResult;
-    if (pullJson.ok) {
-      if (pullJson.updates) {
-        await db.transaction(async () => {
-          db.run("UPDATE sync_control SET is_applying_remote = 1 WHERE id = 1");
-          try {
-            const { members, cards, subscriptions, attendance, payments, plans } = pullJson.updates;
-
-            for (const row of plans || []) upsertPlan(db, String(row.id), row);
-            for (const row of members || []) upsertMember(db, String(row.id), row);
-            for (const row of cards || []) upsertCard(db, String(row.id), row);
-            for (const row of subscriptions || []) upsertSubscription(db, String(row.id), row);
-            for (const row of attendance || []) upsertAttendance(db, String(row.id), row);
-            for (const row of payments || []) upsertPayment(db, String(row.id), row);
-
-            pulledCount =
-              (members?.length || 0) +
-              (cards?.length || 0) +
-              (subscriptions?.length || 0) +
-              (attendance?.length || 0) +
-              (payments?.length || 0);
-          } finally {
-            db.run("UPDATE sync_control SET is_applying_remote = 0 WHERE id = 1");
-          }
-        });
+      if (!pullRes.ok) {
+        const rawText = await pullRes.text().catch(() => "");
+        if (pullRes.status === 403) {
+          throw new Error("رمز أمان المزامنة غير صحيح أو غير متطابق مع الفرع الرئيسي");
+        } else if (pullRes.status === 502) {
+          throw new Error("تعذر الوصول للفرع الرئيسي عبر Cloudflare (502 Bad Gateway) - تأكد أن النفق والسيرفر يعملان");
+        } else if (pullRes.status === 521) {
+          throw new Error("الفرع الرئيسي متوقف أو مغلق خلف نفق Cloudflare (521)");
+        } else if (pullRes.status === 522 || pullRes.status === 524) {
+          throw new Error("انتهت مهلة استجابة نفق Cloudflare مع السيرفر الرئيسي (522/524)");
+        }
+        const cleanSnippet = rawText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 150);
+        throw new Error(`Pull failed with HTTP ${pullRes.status}${cleanSnippet ? ": " + cleanSnippet : ""}`);
       }
 
-      const now = nowStamp();
-      db.run(
-        "UPDATE branch_info SET last_push_at = ?, last_pull_at = ?, last_error = NULL WHERE branch_id = ?",
-        [now, pullJson.timestamp || now, config.branchId],
-      );
+      const pullRaw = (await pullRes.json()) as unknown;
+      const pullJson: SyncPullResult = (
+        typeof pullRaw === "object" && pullRaw !== null && "result" in pullRaw
+          ? (pullRaw as { result: SyncPullResult }).result
+          : pullRaw
+      ) as SyncPullResult;
+
+      if (pullJson.ok) {
+        let batchCount = 0;
+        if (pullJson.updates) {
+          await db.transaction(async () => {
+            db.run("UPDATE sync_control SET is_applying_remote = 1 WHERE id = 1");
+            try {
+              const { members, cards, subscriptions, attendance, payments, plans } = pullJson.updates;
+
+              for (const row of plans || []) upsertPlan(db, String(row.id), row);
+              for (const row of members || []) upsertMember(db, String(row.id), row);
+              for (const row of cards || []) upsertCard(db, String(row.id), row);
+              for (const row of subscriptions || []) upsertSubscription(db, String(row.id), row);
+              for (const row of attendance || []) upsertAttendance(db, String(row.id), row);
+              for (const row of payments || []) upsertPayment(db, String(row.id), row);
+
+              batchCount =
+                (members?.length || 0) +
+                (cards?.length || 0) +
+                (subscriptions?.length || 0) +
+                (attendance?.length || 0) +
+                (payments?.length || 0) +
+                (plans?.length || 0);
+              pulledCount += batchCount;
+            } finally {
+              db.run("UPDATE sync_control SET is_applying_remote = 0 WHERE id = 1");
+            }
+          });
+        }
+
+        const nextCursor = pullJson.cursor || pullJson.timestamp || nowStamp();
+        const now = nowStamp();
+        db.run(
+          "UPDATE branch_info SET last_push_at = ?, last_pull_at = ?, last_error = NULL WHERE branch_id = ?",
+          [now, nextCursor, config.branchId],
+        );
+
+        if (pullJson.hasMore && nextCursor && nextCursor !== pullSince && batchCount > 0) {
+          pullSince = nextCursor;
+        } else {
+          keepPulling = false;
+        }
+      } else {
+        keepPulling = false;
+      }
     }
 
     return { ok: true, pushedCount, pulledCount };
@@ -677,6 +740,8 @@ export async function performSyncCycle(
     return { ok: false, pushedCount, pulledCount, error: errorMsg };
   }
 }
+
+export const executePullSync = performSyncCycle;
 
 export interface TestConnectionResult {
   ok: boolean;

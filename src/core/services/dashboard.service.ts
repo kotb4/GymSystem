@@ -46,6 +46,8 @@ export function resolveDashboardRange(
     case "custom":
       if (custom && custom.fromKey <= custom.toKey) return custom;
       return { fromKey: addDaysKey(today, -6), toKey: today };
+    default:
+      return { fromKey: addDaysKey(today, -29), toKey: today };
   }
 }
 
@@ -386,8 +388,8 @@ function ledgerDayMap(db: Db, fromKey: string, toKey: string, branchId?: string)
   const params = targetBranch ? [fromStamp, toStamp, targetBranch] : [fromStamp, toStamp];
   const rows = db.all<LedgerDay>(
     `SELECT substr(l.occurred_at, 1, 10) AS day,
-      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
-      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
+      COALESCE(SUM(CASE WHEN l.direction = 1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
+      COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds
     FROM financial_ledger l
     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
@@ -400,10 +402,55 @@ function ledgerDayMap(db: Db, fromKey: string, toKey: string, branchId?: string)
     GROUP BY day`,
     params,
   );
+
+  const storeBranchClause = targetBranch ? " AND COALESCE(s.branch_id, 'main') = ?" : "";
+  const storeCogsRows = db.all<{ day: string; cogs: number }>(
+    `SELECT substr(s.sold_at, 1, 10) AS day, COALESCE(SUM(s.cost_total_minor), 0) AS cogs
+     FROM store_sales s
+     WHERE s.status = 'completed' AND s.is_credit = 0 AND s.sold_at >= ? AND s.sold_at < ?${storeBranchClause}
+     GROUP BY day`,
+    params,
+  );
+  const storeReturnCogsRows = db.all<{ day: string; returned_cogs: number }>(
+    `SELECT substr(sr.created_at, 1, 10) AS day, COALESCE(SUM(sri.qty * sri.unit_cost_minor), 0) AS returned_cogs
+     FROM store_return_items sri
+     JOIN store_returns sr ON sr.id = sri.return_id
+     JOIN store_sales s ON s.id = sr.sale_id
+     WHERE sr.created_at >= ? AND sr.created_at < ?${storeBranchClause}
+     GROUP BY day`,
+    params,
+  );
+  const dayCogsMap = new Map<string, number>();
+  for (const c of storeCogsRows) {
+    dayCogsMap.set(c.day, (dayCogsMap.get(c.day) ?? 0) + Number(c.cogs));
+  }
+  for (const rc of storeReturnCogsRows) {
+    dayCogsMap.set(rc.day, Math.max(0, (dayCogsMap.get(rc.day) ?? 0) - Number(rc.returned_cogs)));
+  }
   const map = new Map<string, DayPoint>();
   for (const r of rows) {
     const revenue = Number(r.inflow) - Number(r.refunds);
-    map.set(r.day, { revenueMinor: revenue, expensesMinor: Number(r.outflow), netMinor: revenue - Number(r.outflow), checks: 0, newMembers: 0, renewals: 0 });
+    const dayCogs = dayCogsMap.get(r.day) ?? 0;
+    map.set(r.day, {
+      revenueMinor: revenue,
+      expensesMinor: Number(r.outflow),
+      netMinor: revenue - Number(r.outflow) - dayCogs,
+      checks: 0,
+      newMembers: 0,
+      renewals: 0,
+    });
+  }
+  for (const [day, cogs] of dayCogsMap) {
+    if (!map.has(day)) {
+      map.set(day, {
+        revenueMinor: 0,
+        expensesMinor: 0,
+        netMinor: -cogs,
+        checks: 0,
+        newMembers: 0,
+        renewals: 0,
+      });
+    }
   }
   return map;
 }
@@ -493,11 +540,14 @@ export interface DashboardSeriesResult {
 export function getDashboardSeries(
   db: Db,
   actor: ServiceActor,
-  rangeKey: "today" | "7d" | "30d" | "month" | "year" | "custom",
+  rangeKey: "today" | "7d" | "30d" | "month" | "year" | "custom" = "30d",
   custom?: DashboardRange,
   branchId?: string,
 ): DashboardSeriesResult {
-  const range = resolveDashboardRange(rangeKey, custom);
+  const safeRangeKey = (rangeKey && ["today", "7d", "30d", "month", "year", "custom"].includes(rangeKey))
+    ? rangeKey
+    : "30d";
+  const range = resolveDashboardRange(safeRangeKey, custom);
   const bucket = pickDashboardBucket(range.fromKey, range.toKey);
   const bucketKeys = buildBucketKeys(range.fromKey, range.toKey, bucket);
 
@@ -527,6 +577,7 @@ export interface DashboardFinanceSection {
   revenue: TrendValue;
   expenses: TrendValue;
   net: TrendValue;
+  netCash?: TrendValue;
   streams?: DashboardRevenueStreams;
 }
 
@@ -571,11 +622,14 @@ export interface DashboardOverview {
 export function getDashboardOverview(
   db: Db,
   actor: ServiceActor,
-  rangeKey: "today" | "7d" | "30d" | "month" | "year" | "custom",
+  rangeKey: "today" | "7d" | "30d" | "month" | "year" | "custom" = "30d",
   custom?: DashboardRange,
   branchId?: string,
 ): DashboardOverview {
-  const series = getDashboardSeries(db, actor, rangeKey, custom, branchId);
+  const safeRangeKey = (rangeKey && ["today", "7d", "30d", "month", "year", "custom"].includes(rangeKey))
+    ? rangeKey
+    : "30d";
+  const series = getDashboardSeries(db, actor, safeRangeKey, custom, branchId);
   const range = series.range;
   const bucket = series.bucket;
 
@@ -624,6 +678,7 @@ export function getDashboardOverview(
       revenue: trendOf(curr.revenueMinor, prev.revenueMinor),
       expenses: trendOf(curr.expensesMinor, prev.expensesMinor),
       net: trendOf(curr.netMinor, prev.netMinor),
+      netCash: trendOf(curr.revenueMinor - curr.expensesMinor, prev.revenueMinor - prev.expensesMinor),
       streams: streamRow
         ? {
             subscriptionsMinor: Math.max(0, Number(streamRow.subs_minor)),
@@ -738,4 +793,14 @@ function seriesDayMapOf(series: DashboardSeriesResult): Map<string, DayPoint> {
 
 function ledgerOnly(db: Db, fromKey: string, toKey: string, branchId?: string): Map<string, DayPoint> {
   return ledgerDayMap(db, fromKey, toKey, branchId);
+}
+
+export function getDashboardData(
+  db: Db,
+  actor: ServiceActor,
+  rangeKey: "today" | "7d" | "30d" | "month" | "year" | "custom" = "today",
+  custom?: DashboardRange,
+  branchId?: string,
+): DashboardOverview {
+  return getDashboardOverview(db, actor, rangeKey, custom, branchId);
 }

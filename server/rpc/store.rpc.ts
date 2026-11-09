@@ -21,6 +21,7 @@ export const store = defineService({
   repayStoreDebt: a(storeService.repayStoreDebt as Fn),
   getMemberStoreDebtTotal: a(storeService.getMemberStoreDebtTotal as Fn),
   getStoreStats: a(storeService.getStoreStats as Fn),
+  stats: a(storeService.getStoreStats as Fn),
   returnStoreSale: a(storeService.returnStoreSale as Fn),
   getStoreReturn: a(storeService.getStoreReturn as Fn),
   listStoreReturns: a(storeService.listStoreReturns as Fn),

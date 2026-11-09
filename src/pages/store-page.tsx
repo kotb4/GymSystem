@@ -19,6 +19,7 @@ import {
   ReceiptText,
   History,
   Award,
+  Zap,
 } from "lucide-react";
 import { useFocusRow } from "@/hooks/use-focus-row";
 import { useAuth } from "@/contexts/auth-context";
@@ -657,7 +658,7 @@ function PosTab({ onDone, onSaleCompleted }: { onDone: () => void; onSaleComplet
                             title="فتح فاتورة شراء وتوريد للمنتج"
                           >
                             <Truck className="size-2.5" />
-                            <span>طلب توريد 🚚</span>
+                            <span>طلب توريد</span>
                           </Link>
                         )}
                         <Badge
@@ -1096,7 +1097,7 @@ function ProductsTab() {
                   title="طلب توريد وشراء جديد للمخزون"
                 >
                   <Truck className="size-3" />
-                  <span>طلب توريد 🚚</span>
+                  <span>طلب توريد</span>
                 </Link>
               )}
               {hasPermission("store.products") && (
@@ -1198,7 +1199,7 @@ function ProductsTab() {
           <EmptyState
             icon={<Package />}
             title="لا توجد منتجات مطابقة"
-            description={items.length === 0 ? "ابدأ بإضافة منتج جديد لدليل منتجات المتجر." : "جرّب تغيير كلمات البحث أو إعادة ضبط الفلتر."}
+            description={items.length === 0 ? (hasPermission("store.products") ? "ابدأ بإضافة منتج جديد لدليل منتجات المتجر." : "لا توجد منتجات مسجلة في المتجر حالياً.") : "جرّب تغيير كلمات البحث أو إعادة ضبط الفلتر."}
           />
         ) : (
           <DataTable columns={columns} data={filteredItems} rowKey={(r) => r.id} />
@@ -1939,9 +1940,10 @@ function DebtsTab({ highlightRowKey }: { highlightRowKey?: string | null }) {
                 <button
                   type="button"
                   onClick={() => setAmountMajor((repayTarget.remainingMinor / 100).toFixed(2))}
-                  className="text-[11px] font-bold text-neon hover:underline"
+                  className="text-[11px] font-bold text-neon hover:underline inline-flex items-center gap-1"
                 >
-                  ⚡ سداد كامل الدين
+                  <Zap className="size-3" />
+                  <span>سداد كامل الدين</span>
                 </button>
               </div>
               <Input

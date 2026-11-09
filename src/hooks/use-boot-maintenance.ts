@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ServiceActor } from "@/core/permissions";
 import { rpc } from "@/api/client";
+import { useAuth } from "@/contexts/auth-context";
 
 let ranThisSession = false;
 
@@ -12,9 +13,10 @@ let ranThisSession = false;
  */
 export function useBootMaintenance(actor: ServiceActor | null): void {
   const startedRef = useRef(false);
+  const { hasPermission } = useAuth();
 
   useEffect(() => {
-    if (!actor || startedRef.current || ranThisSession) return;
+    if (!actor || !hasPermission("training.manage") || startedRef.current || ranThisSession) return;
     startedRef.current = true;
     ranThisSession = true;
 
@@ -25,5 +27,5 @@ export function useBootMaintenance(actor: ServiceActor | null): void {
         // non-critical
       }
     })();
-  }, [actor]);
+  }, [actor, hasPermission]);
 }

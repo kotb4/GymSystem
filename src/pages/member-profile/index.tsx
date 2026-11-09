@@ -226,6 +226,7 @@ export function MemberProfilePage() {
         }}
         onRecordPayment={() => setPaymentOpen(true)}
         onInviteGuest={() => setInvitationsOpen(true)}
+        onCheckin={() => setCheckinOpen(true)}
       />
       <SummaryStats
         overview={overview}

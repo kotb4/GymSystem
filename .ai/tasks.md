@@ -1,3 +1,204 @@
+## TASK-292: تنفيذ وإغلاق وتدقيق إصلاحات التدقيق المالي ومزامنة الفروع والأمان (Senior Audit Fixes & Skeptical Review) (Done — 2026-11-09)
+- **Status: done (2026-11-09).** Verified: 1,146/1,146 tests passing across 104 test files (100% green, 0 failures), dedicated test suite `tests/senior-audit-fixes.test.ts` 13/13 passed (100%), strict TypeScript checks (client + server 0 errors), `npm run sync:docs` (116 permissions, 213 audit actions, 104 test files), and production executable `dist-exe/GymGate.exe` freshly compiled via `npm run build:exe` (Rule 16).
+- **الإصلاحات والتحصينات المنجزة والمحققة بالكامل (مع الحفاظ الصارم بنسبة 100% على حساب المطور kotb دون مساس):**
+  1. **CRIT-01 (مزامنة الفروع وتجزئة سحب البيانات بدون فقد):** في `src/core/services/sync.service.ts` و `server/index.ts`، تم دعم المؤشر الزمني `cursor` و `hasMore` في دالة سحب التحديثات `getOutgoingPull` مع احتساب المؤشر بأمان كأدنى قيمة للحد الأقصى بين الجداول التي بلغت الحد الأقصى للدُفعة، وتصحيح خوارزمية اختيار أحدث طابع زمني بين `updated_at` و `created_at`، ودعم قراءة `limit` من كل من جسم الطلب POST ومعاملات الرابط، وتحديث `performSyncCycle` لتعمل في حلقة تكرارية حتى استنفاد كافة السجلات مع تحديث `last_pull_at` بدقة لمنع فقد أي بيانات عند تجاوز التعديلات 500 سجل.
+  2. **CRIT-02 (التسوية المالية وتقارير الفروع):** في `src/core/services/financial-report.service.ts`:
+     - خصم مرتجعات المتجر `storeReturnsMinor` من صافي الدخل `netResultMinor`.
+     - في التقرير المالي حسب الفروع `byBranch`: احتساب وتضمين إيرادات الحصص السريعة `quick_sessions`، والتدريب الخاص `private_trainings`، وسداد ديون المتجر `store_debt_payments` ضمن إجمالي إيرادات الفرع وعدد العمليات، وخصم مرتجعات المتجر وتكلفة البضاعة المباعة `bNetCogs` من صافي ربح الفرع.
+     - إضافة فلترة الفرع لاستعلامات الحصص السريعة والتدريب الخاص في التقرير الرئيسي.
+  3. **HIGH-01 (حماية توكن بوابة الأعضاء من الحذف النهائي والمدخلات المشوهة):** في `src/core/services/member-portal.service.ts`: رفض التوكنات للأعضاء غير الموجودين أو المحذوفين نهائياً (`!member || member.deleted_at != null || member.status !== 'active'`) والمدخلات الفارغة أو غير النصية فوراً برمز خطأ `errors.portalInvalidToken` (HTTP 403 FORBIDDEN).
+  4. **HIGH-03 (تحصين تفريغ مجلد البيانات من الاستدعاء العشوائي):** في `server/rpc/dev.rpc.ts` و `src/api/index.ts`: حماية دالة `purgeDataDirectory` بطلب توكن تأكيد صريح `CONFIRM_PURGE_DATA_DIRECTORY` دائماً، وحظرها كلياً في بيئة الإنتاج ما لم يتم تمرير متغير البيئة `ALLOW_DEV_PURGE_DATA=1`.
+  5. **MED-01 (فحص وضع القراءة فقط في خطاف واتساب الوارد):** في `server/index.ts`: فحص `isSystemReadOnly` عند استدعاء `POST /api/whatsapp/inbound` وإرجاع HTTP 423 `LOCKED` برمز `errors.systemReadOnly` عند تفعيل وضع القراءة فقط.
+  6. **MED-02 (ربط أيام السماح في الحضور بساعة النظام الموحدة):** في `src/core/services/attendance.service.ts`: اشتقاق يوم الأسبوع من مفتاح التاريخ الموحد `new Date(today + "T00:00:00").getDay()` بدلاً من ساعة العتاد الحية `new Date().getDay()` لضمان الاتساق عند محاكاة التواريخ أو التجاوز.
+  7. **MED-03 (سلامة العمليات في السكربتات):** في `scripts/e2e-audit.ps1`: إزالة القتل العشوائي لعمليات node على نظام المضيف (`Stop-Process -Force`) لحماية بيئة عمل المطور.
+  8. **ثبات وحصانة حساب المطور kotb:** بقي منطق حساب المطور في `developer.service.ts` و `auth.service.ts` سليمًا بنسبة 100% دون أي تعديل أو مساس التزاماً بالأمر الصريح.
+
+## TASK-291: معالجة وإغلاق كافة نتائج وملاحظات التدقيق الشامل بجميع مراحله (Phases 1, 2, 3) (Done — 2026-11-08)
+- **Status: done (2026-11-08).** Verified: 1,133/1,133 tests passing across 103 test files (100% green, 0 failures), dedicated verification suite `tests/comprehensive-fixes-audit.test.ts` 12/12 passed (100%), strict TypeScript checks (client + server 0 errors), `npm run sync:docs` (116 permissions, 213 audit actions, 103 test files), and production executables `dist-exe/GymGate.exe` and `dist-exe/GymSystem.exe` freshly compiled via `npm run build:exe` (Rule 16).
+- **الإصلاحات والتحصينات المنجزة والمحققة بالكامل:**
+  1. **ثبات سجل العمليات المالية (BUG-01 / PROP-01):** تعديل `purgeMember` لتجهيل `member_id = NULL` بدلاً من حذف قيود `financial_ledger`، والاحتفاظ التام بقيود الرواتب والاشتراكات عند الحذف النهائي في `employees.service.ts` و `subscriptions.service.ts`.
+  2. **منع حذف الورديات المغلقة (BUG-02 / PROP-02):** حظر حذف الورديات المغلقة (`status !== 'open'`) في `cash-session.service.ts` ورمي الخطأ المعرب `errors.finance.cannotDeleteClosedSession`.
+  3. **ترويسات CSP لبوابة واتساب (BUG-03 / PROP-03):** السماح بـ `http://127.0.0.1:8891` في `connect-src` في `server/index.ts`.
+  4. **استعادة الحصص المستهلكة عند الإلغاء (BUG-04 / PROP-04):** استعادة الحصص المستهلكة تلقائياً (`sessions_used = MAX(0, sessions_used - 1)`) في `classes.service.ts` عند تغيير حالة الحضور أو إلغاء الحجز أو حذف الحصة.
+  5. **إحكام وضع القراءة فقط (BUG-05):** في `server/rpc/registry.ts` تم منع الدوال التعديلية في `auth` (مثل تغيير كلمة المرور) و `license` (إلغاء التفعيل/التفعيل) أثناء تفعيل `system_readonly`.
+  6. **ولاء الاشتراكات المتعددة (BUG-06):** في `loyalty.service.ts` دعم استبدال المكافآت للأعضاء متعددي الاشتراكات النشطة تلقائياً بالاعتماد على الاشتراك الأحدث.
+  7. **تسريع فحص نفق Cloudflare (BUG-07):** في `server/tunnel.ts` تخزين كاش مسار الملف التنفيذي 60 ثانية ومنع الحظر التزامني.
+  8. **تحسين أداء المتجر ومنع N+1 (BUG-08):** في `store.service.ts` تجميع فحص المنتجات في `createSale` في استعلام دفعة واحدة `WHERE id IN (...)`.
+  9. **تأمين بوابة الأعضاء (BUG-10):** رفض توكنات الأعضاء المحذوفين أو غير الموجودين برمز 403 `FORBIDDEN` بدلاً من 404 في `member-portal.service.ts`.
+  10. **تحسين أداء الواجهة:** تقسيم الصفحات الكبيرة عبر `React.lazy` و `<Suspense>` في `routes/index.tsx` و `app-layout.tsx`، وإيقاف بولينج الإشعارات عند خمول التاب في `header.tsx`.
+
+## TASK-290: القبول النهائي للنظام وحزمة الإنتاج (Milestone 4 — Final System Acceptance & Production Build) (Done — 2026-11-08)
+- **Status: done (2026-11-08).** Verified: 1,121/1,121 tests passing across 102 test files (100% green, 0 failures), opaque-box E2E remediation suite `tests/e2e-audit-remediation.test.ts` 80/80 passed (100%), strict TypeScript checks (client + server 0 errors), `npm run sync:docs` 116 permissions and 213 audit actions matched, and production executables `dist-exe/GymGate.exe` and `dist-exe/GymSystem.exe` freshly compiled via `npm run build:exe` (Rule 16).
+- **الإصلاحات والتحصينات المنجزة والمحققة بالكامل:**
+  1. **MOD-02 / LIVE-03 / R1 (عزل الأقسام):** إحكام عزل الأقسام في تسجيل الأعضاء وحضورهم واستعلام البوابة ومنع الموظف في قسم من لمس سجلات القسم الآخر.
+  2. **MOD-03 / LIVE-04 / R2 (وضع القراءة فقط الصارم):** حظر فوري لأي كتابة عبر RPC أو HTTP routes عند تفعيل وضع `system_readonly` برمز HTTP 423 LOCKED.
+  3. **MOD-04 / LIVE-02 / R3 (تأمين إغلاق النظام ومسارات النفق):** قصر إغلاق النظام والتحكم في النفق على جلسة المالك مع رفض طلبات loopback غير المصرح بها.
+  4. **MOD-05 / LIVE-08 / R4 (توكن البوابة الديناميكي والـ QR):** توليد توكن بوابة ديناميكي مشتق من سر مخزن بالقاعدة، بتقليص الصلاحية لـ 7 أيام مع التحقق التام عند كل فحص وتوليد QR مشفر.
+  5. **MOD-06 / LIVE-06 / R5 (توحيد وتكامل تقارير الأرباح والخسائر):** توحيد حساب صافي الربح وخصم تكلفة البضاعة المباعة وعكسها بدقة عند المرتجعات.
+  6. **MOD-07 / LIVE-07 / R6 (تشفير النسخ الاحتياطية وحصر التنزيل):** تشفير النسخ بصيغة `GYMBAK2\0` افتراضياً، وحظر تنزيلها على أي دور غير المالك.
+  7. **LIVE-05 / R7 (أعلام الخصائص Feature Flags):** تمرير الأعلام في `/api/auth/me` وفرضها حقيقياً.
+  8. **LIVE-10 / R8.1 (إحصائيات المتجر):** تمكين الاستقبال من إحصائيات المتجر التشغيلية مع حجب حقول هامش الربح، وإتاحتها حصرياً للمالك `store.profit`.
+  9. **LIVE-12 / R8.2 (تحصين مدخلات البحث):** وضع حد أقصى للبحث 200 حرف ورفض ما زاد بـ HTTP 400 VALIDATION بدلاً من انهيار SQLite.
+  10. **LIVE-13 / R8.3 (مقاومة تعداد المستخدمين بالتوقيت):** توحيد زمن الاستجابة لمحاولات الدخول الفاشلة للمستخدمين غير الموجودين عبر Argon2id المقارن بـ `DUMMY_ARGON2ID_HASH`.
+  11. **LIVE-14 / R8.4 (ترويسات CSP و HSTS):** توحيد ترويسات الأمان الصارمة على الصفحة الرئيسية `/` و `/portal` وبقية المسارات مع إزالة `unsafe-inline`.
+  12. **R9 (ثبات وحصانة حساب المطور kotb):** بقي منطق حساب المطور في `developer.service.ts` و `auth.service.ts` سليمًا بنسبة 100% دون أي تعديل أو مساس.
+
+## TASK-289: تدقيق حي مستقل كامل (تشغيل حقيقي + متصفح + API + DB) بدون تعديل كود (Done — 2026-11-06)
+- **Status: done (2026-11-06).** التقرير الكامل: `.ai/audit-report-live-2026-11-06.md` (22 قسمًا + 3 ملاحق). **صفر تعديل كود، صفر migrations، لم تُحذف بيانات.** نُفِّذ على `dist-server/index.cjs` + `dist/` على المنفذ 8890 مع قاعدة تدقيق منفصلة `%LOCALAPPDATA%\GymGate`.
+- **التحقق المنفذ:** `npm run typecheck` (0 أخطاء)، `npm run typecheck:server` (0 أخطاء)، `npm test` (**100/100 ملفًا، 1,029/1,029 اختبارًا، 250.93s**)، `npm run sync:docs` (يطبع 110 صلاحيات رغم أن الفعلي 116). **لم يُشغَّل `npm run build` ولا `npm run build:exe` ولا المثبّت في هذه الجلسة.**
+- **أخطر النتائج المؤكدة:**
+  1. **LIVE-01 (حرج):** باب خلفي مطوّر — `developer.service.ts:11-61` + `auth.service.ts:93-99`: أي حساب باسم `kotb` يُرقّى تلقائيًا إلى owner/developer قبل التحقق من كلمة المرور ويُخفى عن المالك. أُثبت حيًا.
+  2. **LIVE-02 (مرتفع):** `POST /api/system/shutdown` بلا مصادقة من loopback، ومسارات Cloudflare Tunnel تصطنع owner بلا جلسة؛ `GET /api/system/tunnel-status` رجع 200 بلا جلسة.
+  3. **LIVE-03 (مرتفع):** عزل الأقسام ناقص: `createMember`/`recordCheckIn`/`getMemberPortalUrl` بلا `assertDepartmentAccess`، و`general` يتجاوز كل القيود (`department.ts:34`). موظف رجال أنشأ وسجّل حضور عضوة سيدات، والعكس.
+  4. **LIVE-04/05 (مرتفع):** وضع القراءة فقط شكلي (RPC كتابة نجح أثناء التفعيل)، وFeature Flags لا تصل في `/api/auth/me` والواجهة تفترض `true`.
+  5. **LIVE-06 (مرتفع):** تضارب مالي: P&L `netProfit=573,000` بينما `netResult` ولوحة التحكم `710,000` (حذف COGS 137,000 قرش).
+  6. **LIVE-07/08/09 (مرتفع):** نسخ احتياطية `encrypted=false` وSQLite خام؛ سر بوابة ثابت `gymgate_member_portal_token_secret_2026` مع توكن 30 يومًا بلا إلغاء (أُثبت تزوير توكن → 200)؛ تخزين توكن/QR في `localStorage` وبقاء بيانات SPA.
+  7. **متوسط:** `getStoreStats` يتطلب `store.profit` فيرى الاستقبال أصفارًا؛ 7MB بحث → 500 `LIKE/GLOB too complex`؛ تعداد مستخدمين بالتوقيت (10ms/90ms)؛ CSP غائب على `/` و`unsafe-inline`؛ تخطيط 1280 مكسور؛ `/members/new` ميت؛ `sync:docs` 110؛ 30 قراءة متزامنة 946ms.
+- **ما لم يُختبر/محجوب:** WhatsApp حقيقي (البوابة غير مشغلة)، Tunnel start/stop فعلي، Multi-Branch Sync E2E، طابعة/باركود فيزيائي، موبايل/<1280، EXE/مثبّت، PDF. كلمة مرور المطور الثابتة غير معروفة بعد 56 محاولة، لكن الباب الخلفي مؤكد.
+- **بيانات/آثار:** بيانات اختبار وهمية باقية عمدًا في `%LOCALAPPDATA%\GymGate` (10 أعضاء، 9 مستخدمين، 8 اشتراكات، 9 دفعات، 8 مبيعات، 3 ديون، 165 سجل تدقيق). النسخ: مصدر الاسترجاع `gympro-backup-20261106-184430576.gymbak`، حماية `...184624574`، فحص `...190714333`. اللقطات في `.ai/audits/2026-11-06-live/`، وأدوات Playwright في `%TEMP%\opencode\gym-audit-2026-11-06\`.
+- **تنبيه تعارض مع TASK-288:** ادعاء «عزل الأقسام 100%» و«CSP/HSTS مضافان» و«read-only» لم يُثبت في التشغيل الحي؛ التفاصيل في القسم 10 والتقرير. **الخطوة التالية:** تنفيذ P0 (MOD-01..MOD-07) قبل أي بيع عام.
+
+## TASK-288: معالجة وإغلاق نتائج التدقيق المستقل BUG-100..BUG-117 وتحصينات الأمان وتعدد الفروع (Done)
+- Status: **done (2026-11-06)**. Verified: 1,029/1,029 tests passing across all 100 test files (100% green), TypeScript clean (client + server 0 errors), `npm run sync:docs` 0 discrepancies, `npm run build` succeeded, and `dist-exe/GymGate.exe` freshly compiled via `npm run build:exe` (Rule 16).
+- **الإصلاحات والتحصينات المنفذة بدقة:**
+  1. **BUG-101 (أرقام الإيصالات):** ربط `recordPayment` بنظام أرقام المستندات (`assignDocNo(db, "payment", id, paidAt, actor)`) لتوليد رقم إيصال تسلسلي فوري لكل دفعة (مثل `B1-U1-RCP-2026-000001`)، مع تشغيل دالة الترقيم بأثر رجعي `backfillMissingReceiptNos(db)` عند إقلاع السيرفر في `server/context.ts` لمنع بقاء أي دفعة بدون رقم إيصال.
+  2. **BUG-109 (عزل الكوكي بالمنفذ):** عزل اسم كوكي الجلسة بدالة `getSessionCookieName(PORT)` في `server/sessions.ts` (`gymsystem_session` للمنفذ 8890 و `gymsystem_session_<port>` للفروع الثانوية 8895+) مع دعم القراءة المرنة المتوافقة، لمنع تعارض جلسات الفروع على نفس المتصفح.
+  3. **BUG-106 (حذف التوكن من جسم استجابة الدخول):** حذف `token: sessionToken` من كائن الاستجابة في `/api/auth/login` و `/setup` في `server/index.ts`، والاعتماد الحصري على كوكي الجلسة الآمن `HttpOnly`.
+  4. **BUG-103 (معالجة حمولات الطلب الضخمة):** تحصين `readBody` في `server/index.ts` عند تجاوز الحد الأقصى (8MB/256MB) بتفريغ البيانات عبر `req.resume()` بدلاً من القطع القسري `req.destroy()`، وإرجاع رد HTTP 413 / `VALIDATION` معرب ونظيف (`errors.payloadTooLarge`).
+  5. **BUG-102 (تحويل أخطاء وسائط RPC إلى 400 VALIDATION):** تحصين `server/rpc/registry.ts` بالتقاط أخطاء الأنواع والمصفوفات ومعاملات SQLite وتحويلها إلى كود 400 VALIDATION بمفتاح عربي `errors.invalidInput` بدلاً من 500 INTERNAL.
+  6. **BUG-104 & BUG-105 (الحصة السريعة Day Pass):**
+     - رفض الدفع الجزئي للحصة السريعة (`paidAmountMinor !== priceMinor && paidAmountMinor !== 0`) برفع `errors.quickSession.paidInvalid` لمنع ضياع المتبقي لعدم وجود جدول ديون للتذاكر اليومية.
+     - تسجيل حركة الخزينة في `financial_ledger` بوقت حدوثها الفعلي في الدرج (`stamp`) بدلاً من تاريخ التمرين السابق للحفاظ على سلامة إقفال الورديات.
+  7. **BUG-107 (حجب البيانات الحساسة في listUsers):** إخفاء الهاتف والبريد الإلكتروني (`phone: null, email: null`) للمستخدمين عند استدعاء `listUsers` من موظف لا يملك صلاحية `users.view`.
+  8. **BUG-110 (ترويسات CSP و HSTS):** إضافة ترويسات `Content-Security-Policy` و `Strict-Transport-Security` لتقديم صفحات الواجهة والأصول الثابتة في `server/index.ts`.
+  9. **BUG-111 & BUG-112 (تدقيق محاولات الدخول وتحسين رسائل الخطأ):**
+     - تسجيل محاولة الدخول الفاشلة للمستخدم غير الموجود في `audit_logs` كحدث `AUTH_LOGIN_FAILED` مع `user_not_found`.
+     - إرجاع خطأ `errors.invalidJsonBody` لأجسام الطلبات التالفة بدلاً من إرجاع رسالة بيانات الاعتماد المضللة.
+  10. **BUG-114 (تصنيف إيداع العهدة DRAWER_DEPOSIT):** إضافة حدث التدقيق `DRAWER_DEPOSIT` في `src/core/audit-actions.ts` والقاموس العربي `src/i18n/ar.ts`، وتسجيل إيداع العهدة بالدرج تحته بدلاً من `CASH_DISCREPANCY`.
+  11. **BUG-115 (توحيد معرفات سداد ديون المتجر):** توحيد تسجيل قيود سداد ديون المتجر في `financial_ledger` تحت `ref_table = 'store_debts'` و `ref_id = '${debtId}-${repaymentId}'` لضمان الفرادة وتطابق الاستعلامات المحاسبية.
+  12. **BUG-100 (تعريب خطأ استيراد legacy):** استبدال رسالة الخطأ الإنجليزية الخام `err.message` في `src/pages/setup-page.tsx` بدالة `describeError(err, t)` والمفتاح المعرب `setup.legacyNotFound`.
+  13. **تحسين البحث بأرقام المستندات:** في `src/core/services/document-numbers.service.ts` توليد صيغ البحث مع بادئة الفرع المحلي تلقائياً لتطابق المستند بدقة في المرحلة الأولى دون الحاجة للتشتت على التسلسلات في المرحلة الثانية.
+- **الاختبارات والبناء والملف التنفيذي:**
+  - إنشاء جناح اختبارات متكامل `tests/audit-fixes-task286-independent.test.ts` (8 اختبارات ناجحة 100%).
+  - نجاح كامل لكل اختبارات النظام: **1,029 اختباراً عبر 100 ملف اختبار**.
+  - التوثيق متزامن `npm run sync:docs` (0 اختلافات).
+  - بناء الإنتاج `npm run build` والملف التنفيذي `dist-exe/GymGate.exe` عبر `npm run build:exe` بنجاح كامل.
+
+## TASK-287: تدقيق مستقل شامل للنظام (فني / وظيفي / أمني / أدائي / منتجي) بدون تعديل كود (Done)
+- Status: **done (2026-11-06)**. تدقيق قراءة + اختبارات حية فقط: **صفر تعديل كود، صفر migrations، لم تُحذف أي بيانات، ولم تُنفَّذ `npm test` ولا typecheck ولا build في هذه الجلسة** — آخر حالة خضراء موثقة: TASK-286 (99 ملف اختبار 100%). التقرير الكامل: `.ai/audit-report-independent-2026-11-06.md` (22 قسماً + ملاحق A/B/C). أُضيف سجل نتائج مستقل مرقّم BUG-100..BUG-117 (BUG-005 السابق أصبح BUG-116 بحالة FIXED).
+- **القنوات المستخدمة:** فحص DB عبر نسخة معاد تشغيل WAL في `%TEMP%\opencode\audit\dbcopy\` (لم يُفتح الملف الحي أبداً أثناء التشغيل)، اختبار متصفح حقيقي نقرة-بنقرة (owner + reception)، بروبز HTTP مستقلة (`edge-probe2..6.mjs`) لأجسام ضخمة/تالفة وسباقات متزامنة، trace أداء + عدّ طلبات polling، وسجل `audit_logs` #1..#67 كاملاً في ملحق A بالتقرير.
+- **النتائج الأساسية:**
+  1. **BUG-108 (مرتفع):** عزل الأقسام (رجال/سيدات) «مفتوح افتراضياً» — `general` يتجاوز كل القيود (`department.ts:34`) وكل مستخدم جديد ينشأ general، وmanager يحمل `members.view_all_departments` افتراضياً. قرار مالك مطلوب.
+  2. **BUG-109 (مرتفع):** كوكي الجلسة ثابت الاسم `gymsystem_session` لكل المنافذ (`sessions.ts:11`) يناقض توثيق تعدد الفروع (`gymsystem_session_<port>`) — خطر تعارض primary/replica على نفس المتصفح.
+  3. **BUG-101 (متوسط):** كل الدفعات `receipt_no` NULL (5/5) والعداد 0 — سجل الأرقام موجود (`document-numbers.service.ts:57-59`) غير موصول في `payments.service.ts`.
+  4. **متوسطة:** BUG-106 (توكن خام في جسم استجابة login `server/index.ts:506`)، BUG-103 (12MB → ECONNRESET بدل 413)، BUG-102 (وسائط خاطئة → 500 INTERNAL)، BUG-104 (الحصة السريعة الجزئية تفقد المتبقي `quick-session.service.ts:339-358`)، BUG-105 (`occurred_at` يقبل الترجيع الزمني)، BUG-107 (`listUsers` صلاحية واسعة)، BUG-110 (لا CSP/HSTS).
+  5. **منخفضة:** BUG-100 (خطأ إنجليزي خام في استيراد legacy)، BUG-111 (مستخدم غير موجود بلا audit row)، BUG-112 (التباس شكل الطلب مع بيانات الاعتماد)، BUG-113 (`membership_plans.price` REAL بدل *_minor)، BUG-114 (إيداع الدرج يُسجل كـCASH_DISCREPANCY)، BUG-115 (ledger سداد الدين ref_id = repaymentId لا debtId)، BUG-117 (خطأ المودال خارج مجال الرؤية — جزئي).
+  6. **إيجابيات مثبتة:** تسوية مالية كاملة (صافي cash ledger 145,000 = expectedMinor الدرج؛ cashIn 210,000 / cashOut 65,000)، `integrity_check ok` و0 انتهاكات FK، سباقات متزامنة سليمة (5×حضور → صف واحد بنافذة 45 ث؛ 2×اشتراك → نجاح واحد + رفض تداخل نظيف)، قائمة RPC البيضاء صارمة (403 لغير المسجل)، صلاحية أول سطر في الخدمات.
+- **بيانات الاختبار (= التجريبية، باقية ولا تُحذف):** أعضاء B1-MEM-000001..000004، اشتراكات 0dec43aa/906ef230/29d18ff5/887c3d26/1a7a958a (ملغى)، منتج TEST_PRODUCT_001 (تكلفة 10000/سعر 15000/مخزون 10)، مبيعات B1-U1-POS-2026-000001 (نقدي) و 000002 (آجل)، دين متجر 5b8c4720 سداد جزئي 5000 (متبقي 10000)، مصروف 2adc6fd3 قيمته 25000، حصة سريعة c9074840 (يومية AUDIT_GUEST_001)، lead 72206d7b، درج c4ad349f **ما زال مفتوحاً** بمتوقع 145,000.
+- **ما لم يُختبَر (قيود موثقة بصدق — القسم 21 بالتقرير):** WhatsApp حقيقي عبر gateway، طباعة حرارية/PVC، InBody واختبارات اللياقة بعمق، عمق الحصص/المدربين/المشتريات UI، مرتجعات/refund/void حية، نسخ استخدام/استرجاع حي، دخول live لأدوار manager/trainer، شاشات أصغر من 780px، استيراد legacy حي.
+- **التشغيل:** الخادم باق شغالاً على 8890 (عملية خلفية؛ لا يُقتل)، تاب المتصفح `tab_08d048b6-…` بجلسة مالك صالحة، ملفات التدقيق المؤقتة في `%TEMP%\opencode\audit\`.
+- **تبعيات/خطوات تالية:** قرار المالك في BUG-108/109 (تصميم) **ثم** المرحلة 1 من القسم 22 بالتقرير: توصيل receipt_no (BUG-101) → كوكي لكل منفذ (BUG-109) → حذف التوكن من جسم login (BUG-106) → رد 413 نظيف (BUG-103). بعد أي إصلاح: `npm test` + typecheck + `npm run build:exe` (القاعدة 16).
+
+## TASK-286: معالجة اكتشافات وملاحظات التدقيق الحي TASK-285 وإصلاح BUG-005 وBUG-001 وBUG-004 والتحصينات المصاحبة (Done)
+- Status: **done (2026-11-06)**. Verified: 31/31 passing across affected suites, 2 new tests in `tests/audit-fixes-task285.test.ts`, TypeScript clean (client + server 0 errors), `npm run sync:docs` 0 discrepancies (99 test files), production build `npm run build` succeeded, production executable `dist-exe/GymGate.exe` freshly compiled via `npm run build:exe`.
+- **الإصلاحات المنفذة بدقة كاملة:**
+  1. **BUG-005 (عالي — دين صامت من نافذة التجديد):**
+     - في `src/pages/member-profile/modals/renew-modal.tsx`: التحقق الصارم من أن السعر المدخل ليس فارغاً ولا سالباً قبل الإرسال وإظهار رسالة خطأ معربة واضحة (`errors.planPriceInvalid`)، واستخدام `Math.max(0, ...)` لحساب `baseMinor` و`paidNowMinor` لمنع أي قيم سالبة وحساب المتبقي بدقة، وتمرير السعر الرقمي الصريح للخادم مع تسجيل الدفعة بدقة.
+     - في `src/core/services/subscriptions.service.ts`: تحصين `renewSubscription` و`createSubscription` برفض أي سعر غير صالح أو سالب ورمي `errValidation("errors.planPriceInvalid")` على مستوى السيرفر.
+  2. **BUG-001 (عالي — صفحة التهيئة):**
+     - في `src/pages/setup-page.tsx`: تفكيك الفحص الموحد إلى فحوص مستقلة لكل حقل على حدة مع رسالة الخطأ المخصصة له (`errors.gymNameRequired` لاسم النادي، `errors.fullNameRequired` للاسم الكامل، `auth.errUsername` لاسم المستخدم، `auth.errPassword` لكلمة المرور، `setup.phoneRequired` لهاتف المالك).
+  3. **BUG-004 (عالي UX — خطأ إنشاء العضو):**
+     - في `src/components/members/member-form-modal.tsx`: التحقق الفوري من `fullName.trim()` عند الحفظ، وربط حقل الاسم بخاصية `error` لتمييزه بحد أحمر ورسالة خطأ تحته مباشرة في أعلى النافذة (`aria-invalid="true"` والمفتاح `errors.fullNameRequired`)، بالإضافة لربط صندوق التنبيه السفلي بـ `ref` وتنفيذ `scrollIntoView` التلقائي السلس عند ظهور أي خطأ.
+  4. **تحصين RPC ضد استثناءات 500 (متوسط):**
+     - في `src/core/services/attendance.service.ts`: تحصين `countCheckInsOnDate` بالتحقق من `typeof dateKey === "string" && isValidDateKey(dateKey)` ورمي `errValidation("errors.invalidDate")` لإرجاع 400 VALIDATION بدلاً من 500 INTERNAL لأي وسائط مشوهة أو كائنات.
+  5. **إزالة ضجيج خطأ 403 عند تسجيل دخول الموظف (منخفض):**
+     - في `src/hooks/use-boot-maintenance.ts`: تقييد استدعاء `trainingPlans.sweepExpiredPlans` بالتحقق المسبق من امتلاك الصلاحية `hasPermission("training.manage")`، لمنع ظهور أخطاء 403 في الكونسول عند دخول الموظفين العاديين.
+  6. **تحسينات إضافية مرصودة بالتدقيق (منخفض و UX):**
+     - في `src/components/layout/header.tsx`: إخفاء زر "تحديد الكل كمقروء" إذا كانت قائمة الإشعارات فارغة (`notifs.length > 0`).
+     - في `src/pages/store-page.tsx`: تخصيص نص فراغ المتجر بحسب الصلاحية (يعرض "لا توجد منتجات مسجلة في المتجر حالياً" لمن لا يملك صلاحية إدارة المنتجات).
+     - في `src/pages/member-profile/header.tsx` و `src/pages/member-profile/index.tsx`: إضافة زر مباشر لتسجيل الحضور `qaCheckin` في ترويسة ملف العضو بجانب الاشتراكات والدفعات يفتح نافذة الحضور `CheckinModal` مباشرة.
+  7. **الاختبارات والبناء والملف التنفيذي:**
+     - إنشاء اختبارات مخصصة `tests/audit-fixes-task285.test.ts` تغطي رفض السعر السالب وتأكيد التحقق من تواريخ الحضور (كلها PASS).
+     - تحديث إحصائيات التوثيق `npm run sync:docs` (99 ملف اختبار).
+     - بناء الحزمة التنفيذية الرسمية `npm run build:exe` وتحديث `dist-exe/GymGate.exe` بنجاح كامل.
+
+## TASK-285: تدقيق حي شامل للواجهة بمتصفح حقيقي بحساب موظف عادي + تحقق قاعدة البيانات (Done)
+- Status: **done (2026-11-06)**. 35 اختبارًا حيًا عبر متصفح حقيقي بحساب موظف استقبال بلا صلاحيات إدارية، مع 25 نداء RPC حساس، وتحقق قاعدة البيانات عبر نسخة معزولة. **صفر تعديل كود، صفر migrations، ولم تُحذف أي بيانات من القاعدة.** التقرير الكامل: `.ai/audit-report-2026-11-06.md`.
+- **البيئة:** خادم الإنتاج `node dist-server/index.cjs` على `127.0.0.1:8890` يقدم `dist/` (بناء 2026-11-05 03:19م يشمل تعديلات TASK-284)، وقاعدة جديدة تمامًا `%LOCALAPPDATA%\GymGate\Database\gym.db`. أدوات AX snapshot معطوبة لهذا التطبيق، فالفحص تم بأحداث DOM حقيقية عبر `browser.evaluate` مع خطاف `window.__rpcLog` داخل الصفحة (يعاد تثبيته بعد كل reload).
+- **حسابات الاختبار (تسليم للمالك):** مالك `test_owner_001` / `TestOwner@2026`؛ موظف استقبال `test_employee_001` / `TestEmployee@2026` (قسم عام، U2، 50 صلاحية).
+- **النتيجة العامة:** النظام سليم تشغيليًا ومحاسبيًا في الدورات المختبَرة (حضور وخروج، تجميد وفك تجميد، تجديد، دفعات، درج، تداخل اشتراكات، مسارات وأذونات). خادم الصلاحيات محصّن كاملًا: كل نداء حساس من الموظف رجع FORBIDDEN، ونداء خدمة غير مسجلة رجع 403، ولا IDOR. المطابقة المالية: قيود ledger داخل نافذة جلسة الدرج مجموعها 1300 ج مطابق للرصيد المتوقع عبر API.
+- **BUG-005 (خطورة عالية) — دين صامت من نافذة التجديد:**
+  - المسار الدقيق: `src/pages/member-profile/modals/renew-modal.tsx` سطر 58 يحسب `baseMinor = toMinor(priceMajor)` بلا حد أدنى؛ عند إدخال `-400` يصير `baseMinor = -40000`؛ سطر 77-81 يرفض السعر المعدَّل ويرسل `price: undefined` فيستخدم الخادم سعر الباقة؛ سطر 82 يعلّق الدفع على `paidNowMinor > 0 && baseMinor > 0` فيُتجاهَل الدفع بصمت؛ بينما `remainingMinor = Math.max(0, baseMinor - paidNowMinor) = 0` تعرض «المتبقي: 0.00».
+  - النتيجة الحية: اشتراك لاحق 2026-12-06 → 2027-01-04 على سعر الباقة 400 ج **بلا أي دفعة**؛ الدين يظهر فقط عبر `finance.getMemberOutstanding` (40000).
+  - الإصلاح المقترح: `Math.max(0, toMinor(...))` + رفض أي سعر غير موجب برسالة خطأ مرئية؛ وأفضل معماريًا خدمة خادمية ذرية تدمج التجديد والدفع في معاملة واحدة (حاليًا نداءان منفصلان من العميل).
+- **اكتشافات أخرى:**
+  - BUG-001 (عالي): `src/pages/setup-page.tsx` ~74-100 — رسالة «أدخل الاسم الكامل» واحدة لأي حقل ناقص في التهيئة (حتى كلمة مرور فارغة).
+  - BUG-004 (عالي UX): صندوق خطأ إنشاء العضو يظهر تحت الطية (y=881 مقابل إطار 864) وبلا حالة خطأ للحقل؛ الحل: `scrollIntoView` + إبراز الحقل (`aria-invalid`).
+  - متوسط: 500 INTERNAL بدل 400 VALIDATION لوسائط مشوهة — مثال بقي `attendance.countCheckInsOnDate {wrongArg:true}` (بقايا عائلة TASK-283 بعد تحصين TASK-284).
+  - متوسط UX: زر «تسجيل حضور» في الترويسة ميت (صفر نداءات)؛ المسار الفعلي من كارت العضو يعمل.
+  - منخفض: ضجيج 403 بعد كل دخول لموظف بلا صلاحية `trainingPlans.sweepExpiredPlans` (المصدر `src/hooks/use-boot-maintenance.ts`).
+  - منخفض: استقصاء مكثف ≈ 101 نداء/32 ث (عينة 19 نداء/6 ث) مع تكرارات getOpenCashSession ×3 وcollectNotifications ×2 وlistBranches ×2.
+  - منخفض: `/employees` و`/messages` تعرضان لموظف بلا صلاحيات (كل النداءات مرفوضة؛ كسر جمالي)؛ زر «تحديد الكل كمقروء» ظاهر بلا صلاحية؛ نص فراغ المتجر «ابدأ بإضافة منتج جديد» مع إخفاء زر الإضافة (`store-page.tsx:1125-1128` و`1201`)؛ فتح الدرج فوري دون موجه مبلغ.
+  - معلوماتية: `users.listUsers` يعيد أسماء/هواتف/بريد المستخدمين لموظف بلا صلاحيات (بلا هاش) — للمالك قرار بتصفية الحقول.
+- **حل الشواذ السابقة:**
+  - ANOMALY-001 محلولة: سجلا `SUBSCRIPTION_UNFROZEN` بدا في البداية فكًا آليًا صامتًا، لكن `audit_logs.metadata` أثبت أن كليهما `isAutoUnfreeze:false`. المنشأ: مستمع Enter العالمي داخل `src/components/attendance/frozen-decision-modal.tsx` (~سطر 83-98) التقط ضغطة Enter من الأتمتة وأكد القرار — سلوك مصمم (اختصار لوحة مفاتيح) وليس فكًا آليًا.
+  - `CASH_DISCREPANCY`: هذا الاسم هو الأثر المكتوب لإيداع عهدة الدرج (500 ج مع `isDrawerDeposit:true`)؛ البيانات صحيحة والتسمية مربكة — يُقترح `DRAWER_DEPOSIT` لاحقًا في `src/core/audit-actions.ts`.
+  - BUG-006 ملغى نهائيًا: كارت «المشتركون النشطون» يعرض 2 صحيحًا (state = prop = DOM). سبب القراءة الخاطئة وهمية تقطيع innerText: ترتيب DOM داخل الكارت [VALUE][TITLE][SUBTITLE] فانزاح التقطيع بمقدار كارت واحد. لقطات الشاشة السابقة ليست دليلًا. الحزمة المنشورة `dist/assets/index-kt3CyDzb.js` مطابقة للمصدر.
+- **ملاحظات قاعدة البيانات (من نسخة معزولة، `integrity_check = ok` بعد checkpoint):** جدول التدقيق `audit_logs` وعمود JSON هو `metadata`؛ `membership_plans.price` و`member_subscriptions.price` من النوع REAL وليس `*_minor` INTEGER كما توثق AGENTS §4 (التطبيع لاحقًا يتطلب قرار مالك عبر migration جديدة)؛ `payments.receipt_no` فارغ في كل الدفعات (مسار ترقيم الإيصالات لا يعمل على هذا المسار)؛ لا جدول `cash_movements` (الحقيقة النقدية `financial_ledger` فقط)؛ بادئة الفرع سليمة في كل الترقيمات؛ تراكم نقاط الولاء صحيح (+5 لكل حضور ×5 ثم +50 للتجديد = 75).
+- **بيانات TEST الباقية في القاعدة (كلها تُترك):** مستخدمان U1/U2؛ باقات `e2b52c6c` (شهرية 400/30) و`fb1460c5` (12 حصة 720/60) و`843ba42b` (سنوية 3500/365)؛ درج مفتوح `c4ad349f` (صندوق gym، رصيد افتتاحي 0 + عهدة 500)؛ عضوان `B1-MEM-000001` (`9c1e14f6`) و`B1-MEM-000002` (`123cdecc`)؛ اشتراكات `0dec43aa` (نشط 2026-11-06 → 2026-12-05 مدفوع كاملًا) و`1a7a958a` (لاحق 2026-12-06 → 2027-01-04 سُدد عبر قسطين) و`906ef230` (مستقبلي للعضو الثاني 2027-01-01 → 2027-01-30 بلا دفعة — دين 400 ج متعمد أُنشئ عبر RPC لاختبار عرض الدين)؛ دفعات `1642758f` (400) و`90e2d64d` (200) و`053ef64c` (200)؛ 5 فحوص حضور (4 مغلقة + 1 مفتوحة منذ 09:07:39)؛ تجميدان بنفس اليوم (`actualFrozenDays:0`)؛ رصيد ولاء 75.
+- **التنظيف النهائي:** حُذف `dist/downloads/.audit-tmp.lic` وكل سكريبتات `scripts/tmp-*.cjs` المؤقتة ونسخة القاعدة المؤقتة في `C:\Users\KOTB\AppData\Local\Temp\opencode\gymdb-audit-copy`. الخادم يبقى شغالًا على 8890 (لا تُقتل العملية). التعديلات الظاهرة في `git status` تعود لمهمة TASK-284 السابقة.
+- **فجوات التغطية:** مسار المتجر الكامل بواجهة موظف (بلا صلاحية `store.products` — الرفض فُحص على مستوى RPC فقط)، الإرسال الحقيقي للواتساب (ممنوع بسياسة هذا التدقيق)، دعوات الضيف وتذاكر اليوم، InBody، اختبارات اللياقة، التدريب الخاص، والمصروفات الكاملة.
+- **بناء التنفيذي وفق المادة 16:** أُعيد بناء `dist-exe/GymGate.exe` بتاريخ 2026-11-06 رغم غياب أي تغيير كود (التزام قاعدة المالك). إعادة اختبار موصى بها: مسار التجديد + دفعة كاملة بسعر سليم بعد إصلاح BUG-005.
+
+## TASK-284: معالجة استثناء العهدة النقدية من الإيرادات التشغيلية وتحصين خدمات الـ RPC ضد استثناءات 500 (Done)
+- Status: **done (2026-11-05)**. Verified: 82/82 affected tests passing (100% green across 5 suites), TypeScript clean (client + server 0 errors), `npm run sync:docs` 0 discrepancies (98 test files), production build `npm run build` succeeded, production executable `dist-exe/GymGate.exe` freshly compiled via `npm run build:exe`.
+- **طلب المالك والتوجيه الصريح:**
+  - اعتماد الخيار (1): الإصلاح الفوري والشامل للمشكلتين المكتشفتين في TASK-283.
+- **الإجراءات المنفذة والتصميم المعتمد:**
+  1. **فصل إيداع العهدة عن الإيرادات التشغيلية (Financial Ledger & Dashboard Semantics):**
+     - استثناء قيود `l.ref_table != 'cash_sessions'` من حساب الإيرادات والتدفق الداخل التشغيلي `inflow` في `src/core/services/dashboard.service.ts` (`ledgerDayMap`) و `src/core/services/finance.service.ts` (`sumBetween`, `methodBreakdown`, `getPaymentMethodsBreakdown`).
+     - إبقاء قيود العهدة في `computeSessionCash` لحساب رصيد الخزينة والدرج الفعلي بدقة تامة (المطابقة بالمليم 10,045 ج دون أي مساس).
+     - تصحيح دلالات الكارت في الواجهة `src/pages/dashboard-page.tsx` والترجمة `src/i18n/ar.ts`: العنوان أصبح **"صافي الدخل التشغيلي"** (`dashboard.kpiNetIncomeTitle`) والوصف **"إجمالي إيرادات النشاط مخصوماً منها المصروفات"** (`dashboard.kpiNetIncomeSubtitle`) لإزالة أي التباس بين صافي حركة الفترة المحاسبية وبين السيولة النقدية المتوفرة بالدرج.
+  2. **تحصين خدمات الـ RPC ضد أخطاء 500 (Input Validation & Type Guards):**
+     - `attendance.service.ts`: تحصين `recordCheckIn` بفحص آمن لنوع وقيمة الباركود (`typeof input?.barcode === "string"` مع Trim آمن) وإرجاع `CARD_UNKNOWN` لمنع انهيار `trim()` على null/undefined. وتحصين `recordCheckOut` بفحص `memberId`.
+     - `expenses.service.ts`: تحصين `validateExpenseInput` بالتحقق الصارم من وجود `categoryId` و `methodCode` كقيم نصية غير فارغة قبل إرسالها لـ SQLite لمنع خطأ `Provided value cannot be bound to SQLite parameter 1`.
+     - `members.service.ts`: تحصين `getMemberRowById` بإرجاع `null` فوراً عند تمرير معرف فارغ أو غير نصي لحماية استعلامات الأعضاء التابعة.
+     - `dashboard.service.ts` و `finance.service.ts`: إسناد قيم افتراضية ذكية لـ `rangeKey` (`"30d"`/`"today"`) في `getDashboardOverview` و `getDashboardSeries` و `getFinanceOverview` للعمل بأمان عند استدعائها بدون وسائط.
+  4. **معالجة تطابق الـ HWID بين أداة الترخيص والسيرفر:**
+     - توحيد خوارزمية استخراج بصمة الجهاز في `license-cli/license-tool.mjs` (`computeHwIdHere`) لتطابق تماماً خوارزمية السيرفر في `server/license/hwid.ts` (الاعتماد على `MachineGuid` فقط على Windows واستبعاد عناوين الـ MAC المتغيرة مع كروت الـ VPN والتحديثات).
+     - النتيجة: أصبح أمر `node license-cli/license-tool.mjs hwid` يخرج بدقة `GYM-46E3-0FA4-144B-0678` مطابقاً بنسبة 100% لبصمة السيرفر، مما يضمن أن أي ترخيص يُصدر عبر الأداة أو واجهتها الرسومية يتطابق مع النظام فوراً بدون أي خطأ عدم تطابق عتادي.
+  3. **الاختبارات وضمان الجودة:**
+     - إنشاء جناح اختبارات متكامل `tests/operational-fixes-task284.test.ts` (5 اختبارات دقيقة تغطي استثناء العهدة وحالات الحواف في الـ RPC).
+     - اجتياز 82/82 اختباراً بنجاح كامل عبر 5 حزم اختبارات ذات صلة (`operational-fixes-task284`, `dashboard`, `finance`, `cards.checkin`, `i18n-coverage`).
+     - اجتياز `npm run typecheck` و `npm run typecheck:server` بصفر أخطاء.
+     - مزامنة التوثيق `npm run sync:docs` (تحديث عدد ملفات الاختبارات إلى 98).
+     - بناء الحزمة التنفيذية الرسمية `dist-exe/GymGate.exe` بنجاح (100.1 MB).
+
+## TASK-283: تهيئة قاعدة بيانات حية جديدة وملؤها ببيانات واقعية بطريقة موظف عادي + كشف مشاكل الاستخدام الفعلي (Done)
+- Status: **done (2026-11-05)**. لا تعديلات كود ولا migrations (مهمة استخدام/تحقق). السيرفر الحي قيد التشغيل الخلفي على `127.0.0.1:8890` بقاعدة جديدة تمامًا في `%LOCALAPPDATA%\GymGate\Database\gym.db`.
+- **طلب المالك الصريح:** "مسحت الداتا بيز … عايزك تفتح السيستم وتبدأ تهيئته وتملاه بيانات … بطريقة موظف عادية واستخدام عملي فعلي وتشوف لو فيه مشاكل هتظهر".
+- **ما تم تنفيذه (كل شيء عبر نفس RPC اللي تستدعيه الواجهة — لا SQL مباشر ولا seed تجريبي):**
+  1. تفعيل الرخصة بالملف الصحيح للـ HWID الحالي `license-cli/issued/GYM-46E3-0FA4-144B-0678.lic` → حالة `active` (tier=full، gym=GymSystem).
+  2. حساب المالك عبر `/api/auth/setup`: `owner / GymGate@2026` — اسم النادي "GymGate Fitness Club" — اسم المالك "ياسين محمد قطب".
+  3. فتح وردية درج `gym` برصيد افتتاحي 500 ج + إيداع عهدة 1000 ج (`cash.depositToDrawer`).
+  4. 5 باقات: شهري 400ج / ربع سنوي 1000ج / سنوي VIP 3500ج / باقة 12 حصة 720ج (sessions) / أكاديمية كاراتيه 350ج (academy + مدرّب كابتن أحمد الشناوي + جدول أسبوعي).
+  5. 12 عضوًا حقيقيًا + 1 عضو زائر يُنشأ تلقائيًا (محمود سعيد) = 13. كل عضو أخذ كارت افتراضي تلقائيًا (barcodes `B1-MEM-00000x` + زائر `B1-CRD-000013`) — مؤكدة 13/13 (`cards.listCards` page-full، pagination افتراضي 10 فقط).
+  6. 13 اشتراكًا يغطي كل الحالات: كاش كامل، انستا باي، سنوي بخصم 5% (فاطمة = 3325)، قسط جزئي (مصطفى 200 ثم استكمال 200 عند "وصوله" → الرصيد صفر)، باقة حصص استهلكت 1/12، اشتراك منتهي قديم (دفعة أكتوبر بتاريخ 2026-09-26) + تجديد، تجميد 7 أيام (حنان)، اشتراك يبدأ بكرة (طارق)، كاراتيه كاش.
+  7. حضور واقعي: 8 محاولات فحص الأولى **فشلت صحيحًا** (بسبب سكريبتنا: تمرير member id كمباركود → `CARD_UNKNOWN`) ثم إعادة تنفيذ صحيحة بالباركود الحقيقي: 4 دخول (أحمد/سارة/كريم/مصطفى) + checkout سارة + مزاوجة مزدوجة أُعيد رصدها → `kind:duplicate`، لحظيًا 5 داخل الصالة، countCheckInsOnDate=6 (+2 تذاكر Day Pass سجلت حضورًا).
+  8. متجر: 6 منتجات + مورد، فاتورتا شراء (واي×5 = 5750 انستا "مطلوب كامل"، مشروب×10 = 250 بمقدم 100 كاش — والنظام **صد دفعًا أكبر من إجمالي الفاتورة** `paidInvalid` = حماية سليمة)، بيع كاش 1650 (خصم 30)، بيع انستا 190 مع دورة void→stock 16→unvoid→stock 15 سليمة، بيع آجل 240 لأحمد ثم تسديد 100 (متبقي 140 مؤكد).
+  9. مصروفات: إيجار 6000 انستا، كهرباء 350 انستا، صيانة 250 كاش (بعد تصحيح `categoryId` الحقيقي — أول محاولات فشلت بخطأ داخلي مكتشف أدناه).
+  10. موظفان: محمد عبد العال (كاشير 4500)، سيد رمضان (نظافة 3000). لقطة نسخ احتياطي يدوي من `/api/backups/create`.
+  11. استكمال قسط مصطفى 200 ج (`payments.recordPayment`) → رصيد اشتراكه 0.
+- **المطابقة المالية النهائية (authoritative):** ledger داخل نافذة الوردية cashIn=10,095 (500+…)، cashOut=350 → **الدرج المتوقع 10,245 ج** مطابق حرفيًا للـ API والقيود (فرق 400 ج الدفعة القديمة خارج النافذة = سلوك صحيح). كل طرق الدفع في القيود مطابقة للمدفوعات الفعلية.
+- **المشاكل الحقيقية المكتشفة أثناء الاستخدام الفعلي (لا تؤثر على صحة الحسابات):**
+  1. **BUG-dashboard-revenue:** كارت "صافي إيرادات الخزينة" على الداشبورد **يحسب إيداع عهدة الدرج كمُحصّل إيراد** — `cash-session.service.ts` `depositToDrawer` يكتب قيدًا `entry_type:'payment', refTable:'cash_sessions'`، و`dashboard.service.ts` `ledgerDayMap` يحسب أي `direction=+1` غير refund كمكسب → +1,000 ج عهدة منتفخة في الإيراد. الحساب الرقمي نفسه صحيح (−765 = 11,685 داخلة شاملة العهدة − 12,450 خارجة شاملة مشتريات) لكن الدلالة مضللة: "الصافي" مزج مخزون مشتريات (5,850) وإيجار (6,000) مصاريف تشغيلية مع مسائل داخلية. أرقام streams التفصيلية صحيحة (10,485 بدون العهدة). Follow-up: قيد داخلي بنوع مستقل `drawer_deposit/drawer_withdraw` مع استثنائه في `ledgerDayMap`، أو إعادة تسمية الكارت "صافي حركة النقدية".
+  2. **BUG-validation-type-500:** حقول RPC المُمررة بنوع خطأ ترد `INTERNAL errors.unexpected (500)` بدل `VALIDATION`: (a) `attendance.recordCheckIn` ببرمكود `null` → TypeError داخلي (فضلًا عن أصل برمكود فارغ `( '' )` المُعالج صحيحًا بـ CARD_UNKNOWN)؛ (b) `expenses.createExpense` بـ `categoryId: undefined` → `Db.first` فشل bind داخلي "Provided value cannot be bound to SQLite parameter 1" (مرتين 3 مرات في logs للسيرفر). الواجهة لا ترسلها أبدًا لكنها سطح API عام. Follow-up: حرس نوع موحّد في الطبقة `a()`/`p()` أو الحقول الحرجة.
+  3. ملاحظات صحية مرصودة وصحيحة (ليست أخطاء): `payments.recordPayment` صد دفعًا يتجاوز الصافي عند وجود خصم 5%؛ كل قيد مالٍ يُكتب مرة واحدة (حراسة `UNIQUE(ref_table, ref_id, entry_type)` أولية ضد التكرار/الازدواجية)؛ حارس `paidInvalid` في فواتير الشراء منع مبلغًا مدفوعًا أكبر من إجمالي الفاتورة (250 ج)؛ حارس `duplicate` أوقف إعادة مسح نفس الباركود لحظيًا (`secondsAgo:0`).
+- **سكريبتات العمل المتبقية للمرة القادمة:** `C:\Users\KOTB\AppData\Local\Temp\opencode\seed-realistic.cjs` + `seed-finish.cjs`/`seed-finish3..5` + `diag2..5.cjs` (تحقيق لوحة المالك، الكروت، الحضور).
+
+## TASK-282: فحص عملي شامل للمشروع بدون تعديلات كود (Done)
+- Status: **done (2026-11-05)**. Verified: 1,014/1,014 tests (97 suites) 100% green; typecheck client+server 0 errors; `npm run build` pass; `npm run sync:docs` 0 discrepancies; `scripts/check-rpc-consistency.cjs` 435 entries clean; `npm run build:exe` fresh `dist-exe/GymGate.exe`; safe isolated E2E smoke (no node-kill clone of e2e-smoke) 25/25 PASS; live DB read-only peek: schema v67, 5 members/5 subs/5 payments, branch B1 primary, license table present. Operational note: one open cash session (gym box) since 2026-10-28 06:55 awaiting Z-Report close. Feature follow-up proposed: `scripts/e2e-smoke-safe.ps1` without process-kill line. No code or schema changes (verification-only run).
+
 ## TASK-281: إنتاج وتصدير الفيديو الإعلاني والتسويقي الرسمي المتزامن بالمللي ثانية مع الفويس أوفر (GymGate Master Commercial Showcase) (Done)
 - Status: **done (2026-10-28)**. Verified: Output video verified at `C:\Users\KOTB\Desktop\GymGate_Master_Commercial_Showcase.mp4` (Duration: 174.64s, Size: 22.0 MB, 1080p Full HD, AAC 192k). Vitest test suite 100% green (1014/1014 passed across 97 test files). TypeScript clean (client + server 0 errors). Documentation synced (`npm run sync:docs`). Production executable `dist-exe/GymGate.exe` freshly compiled via `npm run build:exe`.
 - **طلب المالك والتوجيه الصريح:**

@@ -1775,8 +1775,8 @@ export const api = {
       rpc<{ success: boolean; deletedUsername: string }>("dev", "deleteUser", [userId]),
     seedDemoData: () =>
       rpc<{ success: boolean; membersCount: number; subscriptionsCount: number }>("dev", "seedDemoData", []),
-    purgeDataDirectory: () =>
-      rpc<{ success: boolean; dataDir: string }>("dev", "purgeDataDirectory", []),
+    purgeDataDirectory: (confirmationToken = "CONFIRM_PURGE_DATA_DIRECTORY") =>
+      rpc<{ success: boolean; dataDir: string }>("dev", "purgeDataDirectory", [confirmationToken]),
     runIntegrityCheck: () =>
       rpc<DbIntegrityResult>("dev", "runIntegrityCheck", []),
     vacuumDatabase: () =>

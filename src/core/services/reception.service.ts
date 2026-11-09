@@ -17,6 +17,7 @@ import {
   type PublicMember,
 } from "./members.service";
 import { activeTrialForMember } from "./trials.service";
+import { assertDepartmentAccess } from "./department";
 
 /**
  * Reception desk lookup + check-in.
@@ -193,6 +194,7 @@ export function lookup(
         eligibility: null,
       };
     }
+    assertDepartmentAccess(actor, member.department);
     return memberLookup(db, member, "member", null, null);
   }
 
@@ -210,6 +212,10 @@ export function lookup(
   const card = getCardByBarcode(db, barcode);
   if (card) {
     if (card.status === "lost") {
+      if (card.member_id) {
+        const linked = getMemberRowById(db, card.member_id);
+        if (linked) assertDepartmentAccess(actor, linked.department);
+      }
       return {
         source: "barcode",
         barcode: card.barcode_value,
@@ -227,6 +233,10 @@ export function lookup(
       };
     }
     if (card.status === "blocked") {
+      if (card.member_id) {
+        const linked = getMemberRowById(db, card.member_id);
+        if (linked) assertDepartmentAccess(actor, linked.department);
+      }
       return {
         source: "barcode",
         barcode: card.barcode_value,
@@ -278,12 +288,16 @@ export function lookup(
         },
       };
     }
+    assertDepartmentAccess(actor, member.department);
     return memberLookup(db, member, "barcode", card.barcode_value, card.status);
   }
 
   // Not a known card: fall back to member-code lookup
   const byCode = db.first<MemberRow>("SELECT * FROM members WHERE member_code = ?", [barcode]);
-  if (byCode) return memberLookup(db, byCode, "member", null, null);
+  if (byCode) {
+    assertDepartmentAccess(actor, byCode.department);
+    return memberLookup(db, byCode, "member", null, null);
+  }
 
   return {
     source: "barcode",

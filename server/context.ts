@@ -1,6 +1,7 @@
 import { Db } from "../src/db/engine";
 import { runMigrations } from "../src/db/migrations";
 import { runExpenseAttachmentsBackfill } from "./expense-attachments-backfill";
+import { backfillMissingReceiptNos } from "../src/core/services/payments.service";
 import { shouldSeedDemo, seedDemoData } from "../src/db/seed";
 import { loadPermissionsCache } from "../src/core/services/permissions.service";
 import { NodeSqliteDriver } from "./driver";
@@ -10,6 +11,8 @@ import type { WriteStream } from "node:fs";
 import path from "node:path";
 import { setFilesRoot, sweepPendingDeletes } from "./files.service";
 import { initLicenseSession, refreshLicenseClock, licenseStateName } from "./license/session";
+import { randomBytes } from "node:crypto";
+import { readSetting, writeSettingInternal, SETTING_KEYS } from "../src/core/services/settings.service";
 
 export interface AppContext {
   dirs: AppDirs;
@@ -133,8 +136,25 @@ export function openDatabase(): AppContext {
   } catch (error) {
     logLine(`backfill: expense attachments backfill failed: ${String(error)}`);
   }
+  try {
+    const backfilledReceipts = backfillMissingReceiptNos(db);
+    if (backfilledReceipts > 0) {
+      logLine(`backfill: assigned receipt numbers to ${backfilledReceipts} legacy payment(s)`);
+    }
+  } catch (error) {
+    logLine(`backfill: receipt numbers backfill failed: ${String(error)}`);
+  }
   loadPermissionsCache(db);
   db.onDirty(() => loadPermissionsCache(db));
+
+  try {
+    if (!readSetting(db, SETTING_KEYS.memberPortalSecret)) {
+      const secret = randomBytes(32).toString("hex");
+      writeSettingInternal(db, SETTING_KEYS.memberPortalSecret, secret);
+    }
+  } catch (error) {
+    logLine(`portal: secret init failed: ${String(error)}`);
+  }
 
   if (shouldSeedDemo() && !db.scalar("SELECT value FROM settings WHERE key = 'demo_seeded'")) {
     void seedDemoData(db).then(() => {

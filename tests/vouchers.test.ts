@@ -74,7 +74,8 @@ describe("operation vouchers", () => {
     const { payment } = await paidPayment();
     await refundPayment(db, owner, payment.id, 2500, "سبب");
     const refundId = String(db.scalar("SELECT id FROM payment_refunds LIMIT 1"));
-    // Before printing anything, the receipt number does not exist yet.
+    // Simulate an unminted payment (e.g. legacy row) to verify voucher minting reconciles it
+    db.run("UPDATE payments SET receipt_no = NULL WHERE id = ?", [payment.id]);
     expect(db.scalar("SELECT receipt_no FROM payments WHERE id = ?", [payment.id])).toBeNull();
 
     await generateOperationVoucher(db, owner, "refund", refundId);

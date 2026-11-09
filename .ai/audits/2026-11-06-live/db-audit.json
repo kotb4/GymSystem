@@ -1,0 +1,425 @@
+{
+ "sqlite": {
+  "v": "3.51.3"
+ },
+ "integrity": {
+  "integrity_check": "ok"
+ },
+ "quick": {
+  "quick_check": "ok"
+ },
+ "foreignKeys": [],
+ "schemaVersion": {
+  "v": 67,
+  "c": 67
+ },
+ "tables": {
+  "c": 94
+ },
+ "views": {
+  "c": 0
+ },
+ "journal": {
+  "journal_mode": "delete"
+ },
+ "counts": {
+  "members": 10,
+  "users": 9,
+  "roles": 4,
+  "permissions": 116,
+  "role_permissions": 282,
+  "member_subscriptions": 8,
+  "payments": 9,
+  "payment_refunds": 2,
+  "store_sales": 8,
+  "store_debts": 3,
+  "store_debt_payments": 1,
+  "store_returns": 0,
+  "expenses": 1,
+  "financial_ledger": 18,
+  "attendance": 5,
+  "audit_logs": 165,
+  "cards": 10,
+  "classes": 3,
+  "class_sessions": 3,
+  "class_bookings": 4,
+  "employees": 1,
+  "leads": 0,
+  "settings": 21,
+  "auth_sessions": 51,
+  "backups_log": 4,
+  "files": 0
+ },
+ "dupes": {
+  "receipt_no": [],
+  "sale_no": [],
+  "member_code": [],
+  "barcode": [],
+  "ledger_unique": [],
+  "username": []
+ },
+ "orphans": {
+  "sub_member": 0,
+  "sub_plan": 0,
+  "pay_member": 0,
+  "pay_sub": 0,
+  "sale_seller": 0,
+  "debt_sale": 0,
+  "debtpay_debt": 0,
+  "attendance_member": 0,
+  "ledger_member": 0,
+  "roleperm_perm": 0,
+  "user_role": 0
+ },
+ "paymentMath": {
+  "badNet": 0,
+  "badPaid": 0,
+  "badRefund": 0,
+  "badRemaining": 0,
+  "negative": 0,
+  "badRefundRows": 0
+ },
+ "saleMath": {
+  "badTotal": 0,
+  "negative": 0,
+  "creditNoMember": 0,
+  "debtMismatch": []
+ },
+ "ledger": {
+  "totalIn": 825000,
+  "totalOut": 115000,
+  "net": 710000,
+  "byBox": [
+   {
+    "box": "gym",
+    "net": 475000,
+    "c": 12
+   },
+   {
+    "box": "store",
+    "net": 235000,
+    "c": 6
+   }
+  ],
+  "byType": [
+   {
+    "entry_type": "payment",
+    "c": 15,
+    "net": 825000
+   },
+   {
+    "entry_type": "refund",
+    "c": 2,
+    "net": -65000
+   },
+   {
+    "entry_type": "expense",
+    "c": 1,
+    "net": -50000
+   }
+  ]
+ },
+ "recentAudit": [
+  {
+   "action": "AUTH_LOGIN",
+   "entity_type": "user",
+   "c": 50
+  },
+  {
+   "action": "MEMBER_CREATED",
+   "entity_type": "member",
+   "c": 10
+  },
+  {
+   "action": "PAYMENT_RECORDED",
+   "entity_type": "payment",
+   "c": 9
+  },
+  {
+   "action": "SALE_CREATED",
+   "entity_type": "store_sale",
+   "c": 8
+  },
+  {
+   "action": "SUBSCRIPTION_CREATED",
+   "entity_type": "subscription",
+   "c": 8
+  },
+  {
+   "action": "USER_CREATED",
+   "entity_type": "user",
+   "c": 8
+  },
+  {
+   "action": "AUTH_LOGIN_FAILED",
+   "entity_type": "user",
+   "c": 7
+  },
+  {
+   "action": "LOYALTY_POINTS_EARNED",
+   "entity_type": "loyalty_transaction",
+   "c": 6
+  },
+  {
+   "action": "CHECKIN_RECORDED",
+   "entity_type": "attendance",
+   "c": 5
+  },
+  {
+   "action": "BACKUP_CREATED",
+   "entity_type": "backup",
+   "c": 4
+  },
+  {
+   "action": "BOOKING_CREATED",
+   "entity_type": "class_booking",
+   "c": 4
+  },
+  {
+   "action": "SETTINGS_UPDATED",
+   "entity_type": "setting",
+   "c": 4
+  },
+  {
+   "action": "CLASS_CREATED",
+   "entity_type": "class",
+   "c": 3
+  },
+  {
+   "action": "CLASS_SESSION_CREATED",
+   "entity_type": "class_session",
+   "c": 3
+  },
+  {
+   "action": "PLAN_CREATED",
+   "entity_type": "plan",
+   "c": 3
+  },
+  {
+   "action": "SETTINGS_UPDATED",
+   "entity_type": "role",
+   "c": 3
+  },
+  {
+   "action": "CASH_SESSION_OPENED",
+   "entity_type": "cash_session",
+   "c": 2
+  },
+  {
+   "action": "CHECKOUT_RECORDED",
+   "entity_type": "attendance",
+   "c": 2
+  },
+  {
+   "action": "DEVELOPER_ACTION_EXECUTED",
+   "entity_type": "feature_flag",
+   "c": 2
+  },
+  {
+   "action": "DEVELOPER_ACTION_EXECUTED",
+   "entity_type": "settings",
+   "c": 2
+  },
+  {
+   "action": "MEMBER_UPDATED",
+   "entity_type": "member",
+   "c": 2
+  },
+  {
+   "action": "PRODUCT_CREATED",
+   "entity_type": "product",
+   "c": 2
+  },
+  {
+   "action": "REFUND_CREATED",
+   "entity_type": "payment_refund",
+   "c": 2
+  },
+  {
+   "action": "SUBSCRIPTION_FROZEN",
+   "entity_type": "subscription",
+   "c": 2
+  },
+  {
+   "action": "SUBSCRIPTION_UNFROZEN",
+   "entity_type": "subscription",
+   "c": 2
+  }
+ ],
+ "users": [
+  {
+   "username": "audit_owner",
+   "role_id": "owner",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "general"
+  },
+  {
+   "username": "audit_manager",
+   "role_id": "manager",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "general"
+  },
+  {
+   "username": "audit_reception",
+   "role_id": "reception",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "general"
+  },
+  {
+   "username": "audit_reception_w",
+   "role_id": "reception",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "women"
+  },
+  {
+   "username": "audit_trainer",
+   "role_id": "trainer",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "men"
+  },
+  {
+   "username": "kotb",
+   "role_id": "owner",
+   "is_active": 1,
+   "is_developer": 1,
+   "department": "men"
+  },
+  {
+   "username": "audit_reception_m",
+   "role_id": "reception",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "men"
+  },
+  {
+   "username": "audit_lock_95390",
+   "role_id": "reception",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "general"
+  },
+  {
+   "username": "audit_pw_good_21267",
+   "role_id": "reception",
+   "is_active": 1,
+   "is_developer": 0,
+   "department": "general"
+  }
+ ],
+ "rolePerms": [
+  {
+   "role_id": "manager",
+   "c": 111
+  },
+  {
+   "role_id": "owner",
+   "c": 116
+  },
+  {
+   "role_id": "reception",
+   "c": 50
+  },
+  {
+   "role_id": "trainer",
+   "c": 5
+  }
+ ],
+ "permissions": {
+  "c": 116
+ },
+ "settings": [
+  {
+   "key": "allow_negative_stock",
+   "v": "0"
+  },
+  {
+   "key": "attendance_checkout_enabled",
+   "v": "0"
+  },
+  {
+   "key": "backup_auto_enabled",
+   "v": "1"
+  },
+  {
+   "key": "backup_encryption_enabled",
+   "v": "0"
+  },
+  {
+   "key": "backup_location",
+   "v": ""
+  },
+  {
+   "key": "backup_password_set",
+   "v": "0"
+  },
+  {
+   "key": "backup_retention_policy",
+   "v": "{\"daily\":7,\"weekly\":8,\"monthly\":24}"
+  },
+  {
+   "key": "feature_loyalty_enabled",
+   "v": "1"
+  },
+  {
+   "key": "freeze_extends_expiry",
+   "v": "1"
+  },
+  {
+   "key": "gym_name",
+   "v": "صالة النخبة الرياضية"
+  },
+  {
+   "key": "gym_phone",
+   "v": "01012345678"
+  },
+  {
+   "key": "inactive_days",
+   "v": "7"
+  },
+  {
+   "key": "messages_absent_days",
+   "v": "14"
+  },
+  {
+   "key": "messages_birthday_days",
+   "v": "7"
+  },
+  {
+   "key": "messages_cooldown_days",
+   "v": "7"
+  },
+  {
+   "key": "messages_expiry_days",
+   "v": "7"
+  },
+  {
+   "key": "messages_pacing_max_seconds",
+   "v": "15"
+  },
+  {
+   "key": "messages_pacing_min_seconds",
+   "v": "8"
+  },
+  {
+   "key": "messages_payment_template",
+   "v": "أهلاً يا {اسم العميل}، تم استلام مبلغ {المبلغ} ج بنجاح. باقتك: {اسم الخطة}، صالح"
+  },
+  {
+   "key": "messages_welcome_template",
+   "v": "أهلاً بك يا {اسم العميل} في {اسم الجيم}! يسعدنا انضمامك إلينا. رقم عضويتك هو: {ر"
+  },
+  {
+   "key": "system_readonly",
+   "v": "0"
+  }
+ ],
+ "backups": "MISSING",
+ "licenses": "MISSING",
+ "license_state": "MISSING",
+ "backup_log": "MISSING"
+}

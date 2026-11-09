@@ -34,6 +34,9 @@ async function boot(dir: string): Promise<{ ctx: BootedContext; contextModule: t
   vi.resetModules();
   const contextModule = await import("../server/context");
   const ctx = contextModule.openDatabase() as BootedContext;
+  const { writeSettingInternal, SETTING_KEYS } = await import("@/core/services/settings.service");
+  writeSettingInternal(ctx.db as never, SETTING_KEYS.backupEncryptionEnabled, "0");
+  writeSettingInternal(ctx.db as never, "backup_encryption_default_initialized", "1");
   cleanups.push(() => {
     try {
       ctx.driver.close();

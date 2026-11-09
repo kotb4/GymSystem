@@ -56,9 +56,9 @@ export const dev = defineService({
     return getDeveloperOverview(db, actor, dbSizeBytes);
   }) as Fn),
 
-  setSystemReadOnly: a(((db: Db, actor: ServiceActor, enabled: boolean) => {
-    if (!isDeveloperActor(actor)) throw errForbidden();
-    return setSystemReadOnly(db, actor, Boolean(enabled));
+  setSystemReadOnly: a(((db: Db, actor: ServiceActor, enabled: boolean | string | number) => {
+    if (!isDeveloperActor(actor) && actor.roleId !== "owner") throw errForbidden();
+    return setSystemReadOnly(db, actor, enabled);
   }) as Fn),
 
   toggleUserActive: a(((db: Db, actor: ServiceActor, userId: string, isActive: boolean) => {
@@ -114,8 +114,14 @@ export const dev = defineService({
     return devSeedDemoData(db, actor);
   }) as Fn),
 
-  purgeDataDirectory: a(((_db: Db, actor: ServiceActor) => {
+  purgeDataDirectory: a(((_db: Db, actor: ServiceActor, confirmationToken?: string) => {
     if (!isDeveloperActor(actor)) throw errForbidden();
+    if (confirmationToken !== "CONFIRM_PURGE_DATA_DIRECTORY") {
+      throw errForbidden("errors.forbidden");
+    }
+    if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEV_PURGE_DATA !== "1") {
+      throw errForbidden("errors.forbidden");
+    }
     return purgeEntireDataDirectory();
   }) as Fn),
 

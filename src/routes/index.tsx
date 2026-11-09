@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { ShieldOff } from "lucide-react";
 import type { Permission } from "@/core/permissions";
 import { useAuth } from "@/contexts/auth-context";
@@ -12,31 +12,41 @@ import { LoginPage } from "@/pages/login-page";
 import { SetupPage } from "@/pages/setup-page";
 import { DashboardPage } from "@/pages/dashboard-page";
 import { ReceptionPage } from "@/pages/reception-page";
-import { MembersPage } from "@/pages/members-page";
-import { MemberProfilePage } from "@/pages/member-profile-page";
-import { SubscriptionsPage } from "@/pages/subscriptions-page";
-import { CardsPage } from "@/pages/cards-page";
-import { StaffPage } from "@/pages/staff-page";
-import { AuditPage } from "@/pages/audit-page";
-import { SettingsPage } from "@/pages/settings-page";
-import { PaymentsPage } from "@/pages/payments-page";
-import { ExpensesPage } from "@/pages/expenses-page";
-import { ReportsPage } from "@/pages/reports-page";
-import { StorePage } from "@/pages/store-page";
-import { ClassesPage } from "@/pages/classes-page";
-import { EmployeesPage } from "@/pages/employees-page";
-import { EmployeeCheckInPage } from "@/pages/employee-checkin-page";
-import { CrmPage } from "@/pages/crm-page";
-import { LoyaltyPage } from "@/pages/loyalty-page";
-import { ReferralsPage } from "@/pages/referrals-page";
-import { MessagesPage } from "@/pages/messages-page";
-import { TreasuryPage } from "@/pages/treasury";
-import { DeveloperPage } from "@/pages/developer-page";
-import { QuickSessionsPage } from "@/pages/quick-sessions-page";
-import { DebtsPage } from "@/pages/debts-page";
-import { PurchasesPage } from "@/pages/purchases-page";
-import { PrivateTrainingPage } from "@/pages/private-training-page";
 import { MemberPortalPage } from "@/pages/member-portal-page";
+
+const MembersPage = lazy(() => import("@/pages/members-page").then((m) => ({ default: m.MembersPage })));
+const MemberProfilePage = lazy(() => import("@/pages/member-profile-page").then((m) => ({ default: m.MemberProfilePage })));
+const SubscriptionsPage = lazy(() => import("@/pages/subscriptions-page").then((m) => ({ default: m.SubscriptionsPage })));
+const CardsPage = lazy(() => import("@/pages/cards-page").then((m) => ({ default: m.CardsPage })));
+const StaffPage = lazy(() => import("@/pages/staff-page").then((m) => ({ default: m.StaffPage })));
+const AuditPage = lazy(() => import("@/pages/audit-page").then((m) => ({ default: m.AuditPage })));
+const SettingsPage = lazy(() => import("@/pages/settings-page").then((m) => ({ default: m.SettingsPage })));
+const PaymentsPage = lazy(() => import("@/pages/payments-page").then((m) => ({ default: m.PaymentsPage })));
+const ExpensesPage = lazy(() => import("@/pages/expenses-page").then((m) => ({ default: m.ExpensesPage })));
+const ReportsPage = lazy(() => import("@/pages/reports-page").then((m) => ({ default: m.ReportsPage })));
+const StorePage = lazy(() => import("@/pages/store-page").then((m) => ({ default: m.StorePage })));
+const ClassesPage = lazy(() => import("@/pages/classes-page").then((m) => ({ default: m.ClassesPage })));
+const TrainersPage = lazy(() => import("@/pages/trainers-page").then((m) => ({ default: m.TrainersPage })));
+const EmployeesPage = lazy(() => import("@/pages/employees-page").then((m) => ({ default: m.EmployeesPage })));
+const EmployeeCheckInPage = lazy(() => import("@/pages/employee-checkin-page").then((m) => ({ default: m.EmployeeCheckInPage })));
+const CrmPage = lazy(() => import("@/pages/crm-page").then((m) => ({ default: m.CrmPage })));
+const LoyaltyPage = lazy(() => import("@/pages/loyalty-page").then((m) => ({ default: m.LoyaltyPage })));
+const ReferralsPage = lazy(() => import("@/pages/referrals-page").then((m) => ({ default: m.ReferralsPage })));
+const MessagesPage = lazy(() => import("@/pages/messages-page").then((m) => ({ default: m.MessagesPage })));
+const TreasuryPage = lazy(() => import("@/pages/treasury").then((m) => ({ default: m.TreasuryPage })));
+const DeveloperPage = lazy(() => import("@/pages/developer-page").then((m) => ({ default: m.DeveloperPage })));
+const QuickSessionsPage = lazy(() => import("@/pages/quick-sessions-page").then((m) => ({ default: m.QuickSessionsPage })));
+const DebtsPage = lazy(() => import("@/pages/debts-page").then((m) => ({ default: m.DebtsPage })));
+const PurchasesPage = lazy(() => import("@/pages/purchases-page").then((m) => ({ default: m.PurchasesPage })));
+const PrivateTrainingPage = lazy(() => import("@/pages/private-training-page").then((m) => ({ default: m.PrivateTrainingPage })));
+
+function PageLoadingFallback() {
+  return (
+    <div className="grid min-h-[350px] place-items-center">
+      <span aria-hidden className="size-6 animate-spin rounded-full border-2 border-line-strong border-t-neon" />
+    </div>
+  );
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, booting } = useAuth();
@@ -60,7 +70,7 @@ function ForbiddenView() {
     <EmptyState
       icon={<ShieldOff />}
       title={t("errors.forbidden")}
-      description={t("placeholder.desc")}
+      description={t("common.noPermission")}
     />
   );
 }
@@ -108,7 +118,8 @@ export function AppRoutes() {
     );
   }
   return (
-    <Routes>
+    <Suspense fallback={<PageLoadingFallback />}>
+      <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : needsSetup ? <Navigate to="/setup" replace /> : <LoginPage />} />
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/portal" element={<MemberPortalPage />} />
@@ -130,6 +141,7 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        <Route path="members/new" element={<Navigate to="/members?add=1" replace />} />
         <Route
           path="members/:memberId"
           element={
@@ -226,7 +238,7 @@ export function AppRoutes() {
           path="trainers"
           element={
             <RequirePermission permission="trainers.view" featureFlag="featureClassesEnabled">
-              <ClassesPage initialTab="trainers" />
+              <TrainersPage />
             </RequirePermission>
           }
         />
@@ -348,5 +360,6 @@ export function AppRoutes() {
        </Route>
        <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

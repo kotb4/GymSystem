@@ -232,9 +232,22 @@ describe("store stats", () => {
     expect(stats).toHaveProperty("revenueMinor");
   });
 
-  it("denies reception from viewing stats", () => {
+  it("allows reception to view basic stats and denies unauthorized roles (R8.1)", async () => {
+    const stats = getStoreStats(db, reception, {
+      fromKey: addDaysKey(todayKey(), -30),
+      toKey: todayKey(),
+    });
+    expect(stats).toHaveProperty("salesCount");
+
+    const trainerUser = await createUser(db, owner, {
+      username: "trainer_stats",
+      password: "TrainerPass@2026",
+      fullName: "مدرب متجر",
+      roleId: "trainer",
+    });
+    const trainer = buildActor(trainerUser);
     expect(() =>
-      getStoreStats(db, reception, {
+      getStoreStats(db, trainer, {
         fromKey: addDaysKey(todayKey(), -30),
         toKey: todayKey(),
       }),

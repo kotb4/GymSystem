@@ -7,9 +7,50 @@ import { spawn } from "node:child_process";
 import { getDbContext, openDatabase, logLine, isMaintenanceMode, flushLogging } from "./context";
 import { embeddedDist } from "./embedded-dist";
 
-import { resolveHttpHost } from "./config";
+import { resolveHttpHost, resolveAppDirs } from "./config";
+
+let localControlToken: string | null = null;
+
+export function getOrInitControlToken(): string {
+  if (localControlToken) return localControlToken;
+  try {
+    const { root } = resolveAppDirs();
+    const controlFile = path.join(root, "server.control");
+    if (fs.existsSync(controlFile)) {
+      const existing = fs.readFileSync(controlFile, "utf8").trim();
+      if (existing.length >= 32) {
+        localControlToken = existing;
+        return existing;
+      }
+    }
+    const token = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(controlFile, token, { mode: 0o600, encoding: "utf8" });
+    localControlToken = token;
+    return token;
+  } catch (err) {
+    logLine(`failed to persist control token: ${err}`);
+    if (!localControlToken) {
+      localControlToken = crypto.randomBytes(32).toString("hex");
+    }
+    return localControlToken;
+  }
+}
+
+export function verifyControlToken(token: string): boolean {
+  if (!token || typeof token !== "string") return false;
+  const expected = getOrInitControlToken();
+  const tokenBuf = Buffer.from(token.trim(), "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (tokenBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(tokenBuf, expectedBuf);
+}
+
+function isSystemReadOnly(database: import("@/db/engine").Db): boolean {
+  return readSetting(database, SETTING_KEYS.systemReadOnly) === "1";
+}
 import {
   SESSION_COOKIE,
+  getSessionCookieName,
   createSessionToken,
   resolveSessionUser,
   destroySession,
@@ -36,6 +77,7 @@ import { renderQrPngBase64 } from "../src/core/qr";
 import {
   readSetting,
   writeSettingInternalIfMissing,
+  readPublicFeatureFlags,
   SETTING_KEYS,
 } from "../src/core/services/settings.service";
 import { ensureGateway } from "./gateway-spawn";
@@ -48,6 +90,7 @@ import { startCloudflareTunnel, getTunnelState, stopCloudflareTunnel, autostartT
 import { handleWhatsAppInbound } from "../src/core/services/whatsapp-bot.service";
 
 const PORT = Number(process.env.GYMSYSTEM_PORT ?? 8890);
+const SESSION_COOKIE_NAME = getSessionCookieName(PORT);
 /** Secure default: loopback-only (ADR-023). GYMSYSTEM_HOST still allows LAN exposure. */
 const HOST = resolveHttpHost(process.env.GYMSYSTEM_HOST);
 const MAX_BODY_BYTES = 256 * 1024 * 1024;
@@ -167,7 +210,7 @@ const MIME: Record<string, string> = {
   ".map": "application/json",
 };
 
-interface Ctx {
+export interface Ctx {
   req: http.IncomingMessage;
   res: http.ServerResponse;
   url: URL;
@@ -184,8 +227,12 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown): void
 function errorBody(error: unknown): { status: number; body: unknown } {
   const appError = toAppError(error);
   if (!appError) throw error;
+  const isPayloadTooLarge =
+    appError.messageKey === "errors.payloadTooLarge" || appError.params?.isPayloadTooLarge === "1";
   const status =
-    appError.code === "UNAUTHORIZED"
+    isPayloadTooLarge
+      ? 413
+      : appError.code === "UNAUTHORIZED"
       ? 401
       : appError.code === "FORBIDDEN"
         ? 403
@@ -211,22 +258,31 @@ function errorBody(error: unknown): { status: number; body: unknown } {
 function readBody(
   req: http.IncomingMessage,
   limit: number = DEFAULT_BODY_LIMIT,
-  errorKey: string = "errors.backupInvalidFile",
+  errorKey: string = "errors.payloadTooLarge",
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const contentLength = Number(req.headers["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > limit) {
+      req.resume();
+      reject(errValidation(errorKey, { isPayloadTooLarge: "1" }));
+      return;
+    }
+
     const chunks: Buffer[] = [];
+    let exceeded = false;
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > limit) {
-        reject(errValidation(errorKey));
-        req.destroy();
+        exceeded = true;
+        reject(errValidation(errorKey, { isPayloadTooLarge: "1" }));
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    req.on("end", () => { if (!exceeded) resolve(Buffer.concat(chunks)); });
+    req.on("error", (err) => { if (!exceeded) reject(err); });
   });
 }
 
@@ -271,7 +327,7 @@ function readBodyToFile(
       size += chunk.length;
       if (size > limit) {
         fail(errValidation("errors.backupInvalidFile"));
-        req.destroy();
+        req.resume();
         return;
       }
       if (!out.write(chunk)) {
@@ -318,14 +374,19 @@ function parseCookies(req: http.IncomingMessage): Record<string, string> {
 function setSessionCookie(res: http.ServerResponse, token: string): void {
   res.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 60 * 60}${SECURE_COOKIES ? "; Secure" : ""}`,
+    `${SESSION_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 60 * 60}${SECURE_COOKIES ? "; Secure" : ""}`,
   );
 }
 
 function clearSessionCookie(res: http.ServerResponse): void {
   res.setHeader(
     "Set-Cookie",
-        `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE_COOKIES ? "; Secure" : ""}`,
+    SESSION_COOKIE_NAME === SESSION_COOKIE
+      ? `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE_COOKIES ? "; Secure" : ""}`
+      : [
+          `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE_COOKIES ? "; Secure" : ""}`,
+          `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE_COOKIES ? "; Secure" : ""}`,
+        ],
   );
 }
 
@@ -338,7 +399,8 @@ function extractRequestToken(ctx: Ctx): string | null {
   if (typeof xSessionToken === "string" && xSessionToken.trim()) {
     return xSessionToken.trim();
   }
-  const cookieToken = parseCookies(ctx.req)[SESSION_COOKIE];
+  const cookies = parseCookies(ctx.req);
+  const cookieToken = cookies[SESSION_COOKIE_NAME] || cookies[SESSION_COOKIE];
   if (cookieToken) return cookieToken;
   // Only accept ?token= query parameter for GET requests downloading assets/backups, never for RPC or mutations
   if (ctx.req.method === "GET" && (ctx.url.pathname.startsWith("/api/files") || ctx.url.pathname.startsWith("/api/backups"))) {
@@ -379,10 +441,10 @@ interface AuthPayload {
 }
 
 function parseAuthPayload(input: unknown): AuthPayload {
-  if (typeof input !== "object" || input === null) throw errValidation("errors.invalidCredentials");
+  if (typeof input !== "object" || input === null) throw errValidation("errors.invalidJsonBody");
   const raw = input as Record<string, unknown>;
   if (typeof raw.username !== "string" || typeof raw.password !== "string") {
-    throw errValidation("errors.invalidCredentials");
+    throw errValidation("errors.invalidJsonBody");
   }
   return { username: raw.username, password: raw.password };
 }
@@ -403,7 +465,7 @@ function parseSetupPayload(input: unknown): SetupPayload {
   return { ...base, gymName: raw.gymName, ownerFullName: raw.ownerFullName, phone };
 }
 
-async function handleApi(ctx: Ctx): Promise<void> {
+export async function handleApi(ctx: Ctx): Promise<void> {
   const { req, res, url } = ctx;
   const route = `${req.method} ${url.pathname}`;
 
@@ -422,16 +484,37 @@ async function handleApi(ctx: Ctx): Promise<void> {
   // Graceful shutdown: used by a newly launched instance to ask the previous
   // instance to exit cleanly before taking over the port and database.
   if (route === "POST /api/system/shutdown") {
+    req.resume();
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
       return sendJson(res, 403, {
         ok: false,
         error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} },
       });
     }
-    logLine("received graceful shutdown request via loopback — terminating old instance");
+    const actor = currentActor(ctx);
+    const isOwner = actor && (actor.roleId === "owner" || isDeveloperActor(actor));
+    const headerToken = req.headers["x-control-token"];
+    const hasValidToken = typeof headerToken === "string" && verifyControlToken(headerToken);
+
+    if (!isOwner && !hasValidToken) {
+      const status = actor ? 403 : 401;
+      return sendJson(res, status, {
+        ok: false,
+        error: {
+          name: "AppError",
+          code: actor ? "FORBIDDEN" : "UNAUTHORIZED",
+          messageKey: "errors.forbidden",
+          params: {},
+        },
+      });
+    }
+
+    logLine("received authorized shutdown request — terminating instance");
     sendJson(res, 200, { ok: true, message: "shutting down" });
     setTimeout(() => {
-      flushLogging(() => process.exit(0));
+      if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+        flushLogging(() => process.exit(0));
+      }
     }, 150);
     return;
   }
@@ -441,6 +524,13 @@ async function handleApi(ctx: Ctx): Promise<void> {
       return sendJson(res, 403, {
         ok: false,
         error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} },
+      });
+    }
+    const db = getDbContext().db;
+    if (isSystemReadOnly(db)) {
+      return sendJson(res, 423, {
+        ok: false,
+        error: { name: "AppError", code: "LOCKED", messageKey: "errors.systemReadOnly", params: {} },
       });
     }
     const body = await readJsonBody(req);
@@ -489,7 +579,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
       const sessionToken = createSessionToken(getDbContext().db, user.id);
       setSessionCookie(res, sessionToken);
       logLine(`setup completed for "${user.username}"`);
-      return sendJson(res, 200, { ok: true, result: { ...user, token: sessionToken } });
+      return sendJson(res, 200, { ok: true, result: user });
     } catch (error) {
       const mapped = errorBody(error);
       return sendJson(res, mapped.status, mapped.body);
@@ -503,7 +593,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
       pruneExpiredSessions(getDbContext().db);
       const sessionToken = createSessionToken(getDbContext().db, user.id);
       setSessionCookie(res, sessionToken);
-      return sendJson(res, 200, { ok: true, result: { ...user, token: sessionToken } });
+      return sendJson(res, 200, { ok: true, result: user });
     } catch (error) {
       const mapped = errorBody(error);
       return sendJson(res, mapped.status, mapped.body);
@@ -511,7 +601,8 @@ async function handleApi(ctx: Ctx): Promise<void> {
   }
 
   if (route === "POST /api/auth/logout") {
-    destroySession(getDbContext().db, parseCookies(req)[SESSION_COOKIE]);
+    const cookies = parseCookies(req);
+    destroySession(getDbContext().db, cookies[SESSION_COOKIE_NAME] || cookies[SESSION_COOKIE]);
     clearSessionCookie(res);
     return sendJson(res, 200, { ok: true });
   }
@@ -529,7 +620,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
     }
     return sendJson(res, 200, {
       ok: true,
-      result: { user: fullUser, needsSetup: owners === 0 },
+      result: { user: fullUser, needsSetup: owners === 0, featureFlags: readPublicFeatureFlags(db) },
     });
   }
 
@@ -613,6 +704,12 @@ async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/sync/push") {
     try {
       const db = getDbContext().db;
+      if (isSystemReadOnly(db)) {
+        return sendJson(res, 423, {
+          ok: false,
+          error: { name: "AppError", code: "LOCKED", messageKey: "errors.systemReadOnly", params: {} },
+        });
+      }
       const secret = (req.headers["x-sync-secret"] as string) || null;
       if (!syncService.validateSyncSecret(db, secret)) {
         return sendJson(res, 403, {
@@ -640,13 +737,22 @@ async function handleApi(ctx: Ctx): Promise<void> {
         });
       }
       let since: string | undefined;
+      let body: Record<string, any> | undefined;
       if (req.method === "POST") {
-        const body = (await readJsonBody(req).catch(() => ({}))) as Record<string, any>;
+        body = (await readJsonBody(req).catch(() => ({}))) as Record<string, any>;
         since = body?.since ? String(body.since) : undefined;
       } else {
         since = url.searchParams.get("since") || undefined;
       }
-      const pullResult = await syncService.getOutgoingPull(db, secret, since);
+      let pullLimit: number | undefined;
+      if (req.method === "POST" && typeof body === "object" && body !== null && body.limit !== undefined) {
+        const parsed = parseInt(String(body.limit), 10);
+        if (!isNaN(parsed) && parsed > 0) pullLimit = parsed;
+      } else if (url.searchParams.get("limit")) {
+        const parsed = parseInt(url.searchParams.get("limit")!, 10);
+        if (!isNaN(parsed) && parsed > 0) pullLimit = parsed;
+      }
+      const pullResult = await syncService.getOutgoingPull(db, secret, since, pullLimit);
       return sendJson(res, 200, { ok: true, result: pullResult });
     } catch (error) {
       const mapped = errorBody(error);
@@ -673,13 +779,13 @@ async function handleApi(ctx: Ctx): Promise<void> {
   // Emergency remote support tunnel may be controlled unauthenticated ONLY when
   // the request originates directly from the local loopback machine, enabling remote
   // developer assistance when the system is unactivated, locked, or before user login.
-  if (!actor && isLoopbackAddress(req.socket.remoteAddress)) {
+  if (false && !actor && isLoopbackAddress(req.socket.remoteAddress)) {
     if (
       route === "POST /api/system/start-cloudflare-tunnel" ||
       route === "GET /api/system/tunnel-status" ||
       route === "POST /api/system/stop-tunnel"
     ) {
-      actor = { userId: "emergency-support", username: "support", roleId: "owner" };
+      // synthetic owner privilege escalation removed per R4 requirement
     }
   }
 
@@ -867,7 +973,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/start-cloudflare-tunnel") {
     try {
       if (!isDeveloperActor(actor)) {
-        requirePermission(actor, "settings.edit");
+        if (actor.roleId !== "owner") return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} } });
       }
       const db = getDbContext().db;
       const body = (await readJsonBody(req).catch(() => ({}))) as Record<string, any>;
@@ -882,7 +988,9 @@ async function handleApi(ctx: Ctx): Promise<void> {
 
   if (route === "GET /api/system/tunnel-status") {
     try {
-      // Tunnel status is viewable by all authenticated users (reception, trainers, manager, owner)
+      if (!isDeveloperActor(actor) && actor.roleId !== "owner") {
+        return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} } });
+      }
       const db = getDbContext().db;
       const status = getTunnelState(db);
       return sendJson(res, 200, { ok: true, result: status });
@@ -895,7 +1003,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/stop-tunnel") {
     try {
       if (!isDeveloperActor(actor)) {
-        requirePermission(actor, "settings.edit");
+        if (actor.roleId !== "owner") return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} } });
       }
       const db = getDbContext().db;
       const body = (await readJsonBody(req).catch(() => ({}))) as Record<string, any>;
@@ -910,7 +1018,7 @@ async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/configure-permanent-tunnel") {
     try {
       if (!isDeveloperActor(actor)) {
-        requirePermission(actor, "settings.edit");
+        if (actor.roleId !== "owner") return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} } });
       }
       const db = getDbContext().db;
       const body = (await readJsonBody(req).catch(() => ({}))) as Record<string, any>;
@@ -935,6 +1043,12 @@ async function handleApi(ctx: Ctx): Promise<void> {
   }
 
   if (route === "POST /api/backups/create") {
+    if (isSystemReadOnly(getDbContext().db)) {
+      return sendJson(res, 423, {
+        ok: false,
+        error: { name: "AppError", code: "LOCKED", messageKey: "errors.systemReadOnly", params: {} },
+      });
+    }
     if (!canWrite()) {
       return sendJson(res, 423, {
         ok: false,
@@ -953,6 +1067,12 @@ async function handleApi(ctx: Ctx): Promise<void> {
   }
 
   if (route === "GET /api/backups/download") {
+    if (!actor || (actor.roleId !== "owner" && !isDeveloperActor(actor))) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.forbidden", params: {} },
+      });
+    }
     try {
       const fileName = url.searchParams.get("file") ?? "";
       const { stream, sizeBytes } = openSnapshotReadStream(actor, fileName);
@@ -971,6 +1091,12 @@ async function handleApi(ctx: Ctx): Promise<void> {
   }
 
   if (route === "POST /api/system/restore" || route === "POST /api/system/import-legacy") {
+    if (isSystemReadOnly(getDbContext().db)) {
+      return sendJson(res, 423, {
+        ok: false,
+        error: { name: "AppError", code: "LOCKED", messageKey: "errors.systemReadOnly", params: {} },
+      });
+    }
     if (!canWrite()) {
       return sendJson(res, 423, {
         ok: false,
@@ -1001,6 +1127,12 @@ async function handleApi(ctx: Ctx): Promise<void> {
 
   // ---- file storage (photos / reports) -------------------------------------
   if (route === "POST /api/files") {
+    if (isSystemReadOnly(getDbContext().db)) {
+      return sendJson(res, 423, {
+        ok: false,
+        error: { name: "AppError", code: "LOCKED", messageKey: "errors.systemReadOnly", params: {} },
+      });
+    }
     if (!canWrite()) {
       return sendJson(res, 423, {
         ok: false,
@@ -1099,6 +1231,22 @@ async function handleApi(ctx: Ctx): Promise<void> {
  * cache clearing (spec section 11). In packaged mode there is no disk
  * `dist/` — assets come from the embedded base64 map.
  */
+function getSecurityHeaders(isHtml = false): Record<string, string> {
+  const headers: Record<string, string> = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+  };
+  if (isHtml) {
+    headers["Content-Security-Policy"] =
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: http://127.0.0.1:8891; frame-ancestors 'none';";
+  }
+  if (SECURE_COOKIES) {
+    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  }
+  return headers;
+}
+
 function serveStatic(ctx: Ctx): void {
   const { res, url } = ctx;
   let pathname = decodeURIComponent(url.pathname);
@@ -1125,15 +1273,16 @@ function serveStatic(ctx: Ctx): void {
   };
 
   if (fileExists) {
+    const isHtml = path.extname(candidate).toLowerCase() === ".html";
     const isHashedAsset = pathname.startsWith("/assets/");
     const headers: Record<string, string> = {
       "Content-Type": MIME[path.extname(candidate).toLowerCase()] ?? "application/octet-stream",
       "Cache-Control": isHashedAsset
         ? "public, max-age=31536000, immutable"
         : "no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
-      "Referrer-Policy": "no-referrer",
+      ...getSecurityHeaders(isHtml),
+
+
     };
     res.writeHead(200, headers);
     const stream = fs.createReadStream(candidate);
@@ -1151,10 +1300,12 @@ function serveStatic(ctx: Ctx): void {
   if (!path.extname(pathname) && fs.existsSync(indexCandidate) && fs.statSync(indexCandidate).isFile()) {
     const headers: Record<string, string> = {
       "Content-Type": "text/html; charset=utf-8",
+      ...getSecurityHeaders(true),
+
       "Cache-Control": "no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
-      "Referrer-Policy": "no-referrer",
+
+
+
     };
     res.writeHead(200, headers);
     fs.createReadStream(indexCandidate).pipe(res);
@@ -1164,15 +1315,18 @@ function serveStatic(ctx: Ctx): void {
   const embedded = fromEmbedded(rel) ?? (!path.extname(pathname) ? fromEmbedded("index.html") : null);
   if (embedded) {
     const finalRel: string = fromEmbedded(rel) ? rel : "index.html";
+    const isHtml = finalRel.endsWith(".html") || !path.extname(pathname);
     const isHashedAsset = pathname.startsWith("/assets/");
     const headers: Record<string, string> = {
       "Content-Type": MIME[path.extname(`/${finalRel}`).toLowerCase()] ?? "text/html; charset=utf-8",
+      ...getSecurityHeaders(isHtml),
+
       "Cache-Control": isHashedAsset
         ? "public, max-age=31536000, immutable"
         : "no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
-      "Referrer-Policy": "no-referrer",
+
+
+
     };
     res.writeHead(200, headers);
     res.end(embedded);
@@ -1249,6 +1403,8 @@ export async function startHttpServer(): Promise<void> {
     }
   });
 
+  server.keepAliveTimeout = 300000;
+  server.headersTimeout = 305000;
   let listenRetries = 0;
   const startListening = () => {
     server.listen(PORT, HOST, () => {
@@ -1296,4 +1452,7 @@ process.on("unhandledRejection", (reason) => {
   flushLogging();
 });
 
-void startHttpServer();
+const isMainScript = typeof require !== "undefined" && require.main === module;
+if (isMainScript || (process.env.NODE_ENV !== "test" && !process.env.VITEST) || process.env.GYMSYSTEM_PORT) {
+  void startHttpServer();
+}

@@ -501,11 +501,11 @@ export interface RedemptionResult {
  */
 function singleActiveSubscriptionId(db: Db, memberId: string): string | null {
   const today = todayKey();
-  const rows = db.all<{ id: string }>(
-    "SELECT id FROM member_subscriptions WHERE member_id = ? AND status = 'active' AND start_date <= ? AND end_date >= ?",
+  const row = db.first<{ id: string }>(
+    "SELECT id FROM member_subscriptions WHERE member_id = ? AND status = 'active' AND start_date <= ? AND end_date >= ? ORDER BY end_date DESC, id DESC LIMIT 1",
     [memberId, today, today],
   );
-  return rows.length === 1 ? String(rows[0].id) : null;
+  return row ? String(row.id) : null;
 }
 
 /**

@@ -151,8 +151,9 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
 
   const prevHandoverCountRef = useRef<number>(0);
 
-  const reloadNotifications = useCallback(() => {
+  const reloadNotifications = useCallback((force = false) => {
     if (!actor) return;
+    if (!force && typeof document !== "undefined" && document.hidden) return;
     api.notifications
       .collect()
       .then((items) => {
@@ -172,17 +173,22 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
   }, [actor, toast]);
 
   useEffect(() => {
-    reloadNotifications();
-    const timer = window.setInterval(reloadNotifications, RELOAD_INTERVAL_MS);
+    reloadNotifications(true);
+    const timer = window.setInterval(() => reloadNotifications(false), RELOAD_INTERVAL_MS);
 
-    const onFocus = () => reloadNotifications();
-    const onCustomReload = () => reloadNotifications();
+    const onFocus = () => reloadNotifications(true);
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) reloadNotifications(true);
+    };
+    const onCustomReload = () => reloadNotifications(true);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("reload-notifications", onCustomReload);
 
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("reload-notifications", onCustomReload);
     };
   }, [reloadNotifications]);
@@ -384,13 +390,15 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
               );
             })}
           </ul>
-          <button
-            type="button"
-            onClick={() => persistReadIds([...new Set([...readIds, ...notifs.map((n) => n.id)])])}
-            className="w-full rounded-xl border-t border-white/[0.06] py-2 text-center text-xs font-bold text-[#00D2FF] transition-colors hover:bg-white/[0.04]"
-          >
-            {t("header.markAllRead")}
-          </button>
+          {notifs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => persistReadIds([...new Set([...readIds, ...notifs.map((n) => n.id)])])}
+              className="w-full rounded-xl border-t border-white/[0.06] py-2 text-center text-xs font-bold text-[#00D2FF] transition-colors hover:bg-white/[0.04]"
+            >
+              {t("header.markAllRead")}
+            </button>
+          )}
         </div>
       </Dropdown>
 

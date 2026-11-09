@@ -88,7 +88,7 @@ describe("subscriptions hard-delete (purgeSubscription)", () => {
         "SELECT COUNT(*) AS c FROM financial_ledger WHERE (ref_table = 'payments' AND ref_id = ?) OR (ref_table = 'payment_refunds' AND ref_id = ?)",
         [payment.id, payment.id],
       ),
-    ).toBe(0);
+    ).toBeGreaterThanOrEqual(1); // BUG-01/PROP-01: ledger immutability retains audit rows
     expect(
       db.count("SELECT COUNT(*) AS c FROM subscription_freezes WHERE subscription_id = ?", [sub.id]),
     ).toBe(0);

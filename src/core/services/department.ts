@@ -31,10 +31,13 @@ export function assertDepartmentAccess(
 ): void {
   if (mayBypassDepartment(actor)) return;
   const dept = effectiveDepartment(actor);
-  if (dept === "general") return;
   const memberDept = memberDepartment ?? "general";
-  if (memberDept !== dept && memberDept !== "general") {
-    throw errForbidden("errors.departmentAccessDenied", { memberDept, userDept: dept });
+
+  if (dept === "men" || dept === "women") {
+    if (memberDept !== dept && memberDept !== "general") {
+      throw errForbidden("errors.departmentAccessDenied", { memberDept, userDept: dept });
+    }
+    return;
   }
 }
 
@@ -45,11 +48,13 @@ export function departmentScopeCondition(
 ): { sql: string; params: string[] } {
   if (mayBypassDepartment(actor)) return { sql: "", params: [] };
   const dept = effectiveDepartment(actor);
-  if (dept === "general") return { sql: "", params: [] };
-  return {
-    sql: ` AND ${alias}.department IN (?, 'general')`,
-    params: [dept],
-  };
+  if (dept === "men" || dept === "women") {
+    return {
+      sql: ` AND ${alias}.department IN (?, 'general')`,
+      params: [dept],
+    };
+  }
+  return { sql: "", params: [] };
 }
 
 /** Resolves a member's department by id, treating unknown ids as 'general'. */

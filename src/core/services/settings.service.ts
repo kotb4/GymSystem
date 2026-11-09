@@ -58,6 +58,7 @@ export const SETTING_KEYS = {
   messagesRenewalAfterTemplate: "messages_renewal_after_template",
   tunnelUrl: "tunnel_url",
   tunnelToken: "tunnel_token",
+  memberPortalSecret: "portal_token_secret",
   systemReadOnly: "system_readonly",
   featurePosEnabled: "feature_pos_enabled",
   featureClassesEnabled: "feature_classes_enabled",

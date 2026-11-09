@@ -1,14 +1,16 @@
 import { nowStamp, todayKey, isValidDateKey, addDaysKey } from "@/core/dates";
-import { errConflict, errNotFound, errValidation } from "@/core/errors";
+import { errConflict, errForbidden, errNotFound, errValidation } from "@/core/errors";
 import { requirePermission, type DepartmentScope, type ServiceActor } from "@/core/permissions";
 import type { Db, Row } from "@/db/engine";
 import { recordAudit } from "./audit.service";
 import {
   assertDepartmentAccess,
   departmentScopeCondition,
+  mayBypassDepartment,
 } from "./department";
 import { ensureVirtualCard } from "./cards.service";
 import { getLocalBranchId, getLocalBranchPrefix } from "@/core/branch";
+import { sanitizeSearchQuery } from "@/core/search";
 
 const MEMBER_STATUSES = ["active", "inactive", "suspended", "archived"] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
@@ -179,7 +181,8 @@ export function formatMemberCode(value: number, prefix?: string): string {
   return `MEM-${numStr}`;
 }
 
-export function getMemberRowById(db: Db, memberId: string): MemberRow | null {
+export function getMemberRowById(db: Db, memberId: string | null | undefined): MemberRow | null {
+  if (!memberId || typeof memberId !== "string") return null;
   return db.first<MemberRow>("SELECT * FROM members WHERE id = ?", [memberId]);
 }
 
@@ -279,6 +282,13 @@ export async function createMember(
   requirePermission(actor, "members.create");
   const values = resolveValues(EMPTY_BASE, input);
   assertValidValues(db, values);
+  assertDepartmentAccess(actor, values.department);
+  if (!mayBypassDepartment(actor)) {
+    const dept = (actor.department ?? "general") as DepartmentScope;
+    if ((dept === "men" || dept === "women") && values.department !== dept) {
+      throw errForbidden("errors.departmentAccessDenied", { memberDept: values.department, userDept: dept });
+    }
+  }
   const registrationDate = input.registrationDate ?? todayKey();
   if (!isValidDateKey(registrationDate)) throw errValidation("errors.invalidDate");
 
@@ -361,6 +371,13 @@ export async function updateMember(
     patch,
   );
   assertValidValues(db, values, memberId);
+  assertDepartmentAccess(actor, values.department);
+  if (!mayBypassDepartment(actor)) {
+    const dept = (actor.department ?? "general") as DepartmentScope;
+    if ((dept === "men" || dept === "women") && values.department !== dept) {
+      throw errForbidden("errors.departmentAccessDenied", { memberDept: values.department, userDept: dept });
+    }
+  }
 
   await db.transaction(async () => {
     db.run(
@@ -520,7 +537,7 @@ export function listMembers(
     }
   }
 
-  const search = query.search?.trim();
+  const search = sanitizeSearchQuery(query.search);
   if (search) {
     conditions.push("(m.full_name LIKE ? OR m.phone LIKE ? OR m.member_code LIKE ?)");
     const like = `%${search}%`;
@@ -543,7 +560,7 @@ export function searchMembersForPicker(
   limit = 8,
 ): PublicMember[] {
   requirePermission(actor, "members.view");
-  const like = `%${term.trim()}%`;
+  const like = `%${sanitizeSearchQuery(term)}%`;
   const conditions: string[] = ["m.status != 'archived'", "m.deleted_at IS NULL"];
   const params: Array<string | number> = [];
   const scope = departmentScopeCondition(actor);
@@ -641,7 +658,7 @@ export async function purgeMember(db: Db, actor: ServiceActor, memberId: string)
   await db.transaction(async () => {
     db.run("DELETE FROM store_debt_payments WHERE debt_id IN (SELECT id FROM store_debts WHERE member_id = ?)", [memberId]);
     db.run("DELETE FROM payment_refunds WHERE payment_id IN (SELECT id FROM payments WHERE member_id = ?)", [memberId]);
-    db.run("DELETE FROM financial_ledger WHERE member_id = ? OR (ref_table = 'payments' AND ref_id IN (SELECT id FROM payments WHERE member_id = ?)) OR (ref_table = 'store_sales' AND ref_id IN (SELECT id FROM store_sales WHERE member_id = ?))", [memberId, memberId, memberId]);
+    db.run("UPDATE financial_ledger SET member_id = NULL WHERE member_id = ?", [memberId]);
     db.run("DELETE FROM private_training_sessions WHERE private_training_id IN (SELECT id FROM private_trainings WHERE member_id = ?)", [memberId]);
     db.run("DELETE FROM private_trainings WHERE member_id = ?", [memberId]);
     db.run("DELETE FROM quick_sessions WHERE member_id = ?", [memberId]);

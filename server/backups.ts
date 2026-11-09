@@ -16,10 +16,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { getDbContext, adoptDatabaseFile, logLine } from "./context";
 import { NodeSqliteDriver } from "./driver";
-import { errConflict, errValidation } from "../src/core/errors";
+import { errConflict, errForbidden, errValidation } from "../src/core/errors";
 import { requirePermission, type ServiceActor } from "../src/core/permissions";
 import { countTotalOwners } from "../src/core/services/users.service";
-import { readSetting, SETTING_KEYS } from "../src/core/services/settings.service";
+import { readSetting, writeSettingInternal, SETTING_KEYS } from "../src/core/services/settings.service";
 import {
   buildBackupFileName,
   pruneBackupsForActor,
@@ -33,6 +33,7 @@ import {
   parseBackupContainer,
   looksLikeContainer,
   loadBackupKey,
+  storeBackupKey,
   backupKeyExists,
   type BackupKeyRef,
   type DecryptKeySource,
@@ -291,9 +292,15 @@ export interface ServerBackupResult {
 /** True when the current config asks for encrypted backups AND a key is usable. */
 function encryptionActive(): boolean {
   try {
-    const { dirs, db } = getDbContext();
-    if (db && readSetting(db, SETTING_KEYS.backupEncryptionEnabled) !== "1") return false;
-    return backupKeyExists(dirs.configDir);
+    const { db } = getDbContext();
+    if (!db) return false;
+    if (!readSetting(db, "backup_encryption_default_initialized")) {
+      writeSettingInternal(db, SETTING_KEYS.backupEncryptionEnabled, "1");
+      writeSettingInternal(db, "backup_encryption_default_initialized", "1");
+      return true;
+    }
+    if (readSetting(db, SETTING_KEYS.backupEncryptionEnabled) === "0") return false;
+    return true;
   } catch {
     return false;
   }
@@ -347,15 +354,21 @@ export async function createServerBackup(
   let keyRef: BackupKeyRef | null = null;
   if (encryptionActive()) {
     keyRef = loadBackupKey(dirs.configDir);
-    if (keyRef) {
-      targetBytes = await encryptBackupPayload(combined, keyRef.masterKey, {
-        kind,
-        createdAt: new Date().toISOString(),
-        source: keyRef.source,
-        master: keyRef.kdf,
-      });
-      encrypted = true;
+    if (!keyRef) {
+      const masterKey = crypto.randomBytes(32);
+      keyRef = { source: "key", masterKey, kdf: null };
+      storeBackupKey(dirs.configDir, keyRef);
+      if (db) {
+        writeSettingInternal(db, SETTING_KEYS.backupEncryptionEnabled, "1");
+      }
     }
+    targetBytes = await encryptBackupPayload(combined, keyRef.masterKey, {
+      kind,
+      createdAt: new Date().toISOString(),
+      source: keyRef.source,
+      master: keyRef.kdf,
+    });
+    encrypted = true;
   }
 
   const fileName = buildBackupFileName();
@@ -430,6 +443,7 @@ export async function createServerBackup(
 }
 
 export function readSnapshotBytes(actor: ServiceActor, fileName: string): Uint8Array {
+  if (actor.roleId !== "owner" && !actor.isDeveloper) throw errForbidden();
   requirePermission(actor, "backup.restore");
   const target = snapshotPath(fileName);
   if (!existsSync(target)) throw errValidation("errors.backupInvalidFile");
@@ -441,6 +455,7 @@ export function openSnapshotReadStream(
   actor: ServiceActor,
   fileName: string,
 ): { stream: ReadStream; sizeBytes: number } {
+  if (actor.roleId !== "owner" && !actor.isDeveloper) throw errForbidden();
   requirePermission(actor, "backup.restore");
   const target = snapshotPath(fileName);
   if (!existsSync(target)) throw errValidation("errors.backupInvalidFile");

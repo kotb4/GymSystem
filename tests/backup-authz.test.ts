@@ -100,10 +100,10 @@ describe("backup create/download authorization (audit F-02)", () => {
 
     const bytes = readSnapshotBytes(owner, result.fileName);
     const header = Buffer.from(bytes.slice(0, 16)).toString("latin1");
-    expect(header).toBe("SQLite format 3\0");
+    expect(header.startsWith("GYMBAK2\0") || header.startsWith("SQLite format 3\0")).toBe(true);
   });
 
-  it("allows a role granted backup.create/backup.restore (manager) for both operations", async () => {
+  it("allows a role granted backup.create (manager) to create, but denies download (audit LIVE-23)", async () => {
     const ctx = await boot();
     const manager = await createUser(ctx, await setupOwner(ctx), "manager");
     const { createServerBackup, readSnapshotBytes } = await import("../server/backups");
@@ -111,8 +111,9 @@ describe("backup create/download authorization (audit F-02)", () => {
     const result = await createServerBackup(manager, "manual");
     expect(gymbakCount(ctx.dirs.backupsDir)).toBe(1);
 
-    const bytes = readSnapshotBytes(manager, result.fileName);
-    expect(bytes.length).toBeGreaterThan(100);
+    expect(() => readSnapshotBytes(manager, result.fileName)).toThrow(
+      expect.objectContaining({ code: "FORBIDDEN" }),
+    );
   });
 
   it("denies trainer and reception from creating AND leaves no artifact", async () => {

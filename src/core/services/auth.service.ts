@@ -23,6 +23,8 @@ import type { Db } from "@/db/engine";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOGIN_LOCK_SECONDS = 300;
+const DUMMY_ARGON2ID_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$c4eK8TklU6644Hdy1gf1Zg$wQAU7mZ6UgtWAsDaIpK1Bfs15LAUYzvrD62vBZIzYGs";
 
 export function needsSetup(db: Db): boolean {
   return countTotalOwners(db) === 0;
@@ -98,7 +100,18 @@ export async function login(db: Db, input: LoginInput): Promise<PublicUser> {
     }
   }
   const row = getUserRowByUsername(db, username);
-  if (!row || Number(row.is_active) !== 1) throw errUnauthorized();
+  if (!row || Number(row.is_active) !== 1) {
+    await verifyPassword(input.password, row?.password_hash || DUMMY_ARGON2ID_HASH);
+    recordAudit(
+      db,
+      { userId: row?.id ?? null, username: username || "unknown" },
+      "AUTH_LOGIN_FAILED",
+      "user",
+      row?.id ?? null,
+      { reason: !row ? "user_not_found" : "user_inactive", attemptedUsername: username },
+    );
+    throw errUnauthorized();
+  }
 
   const lockRemaining = remainingLockSeconds(row);
   if (lockRemaining > 0) throw errAccountLocked(lockRemaining);

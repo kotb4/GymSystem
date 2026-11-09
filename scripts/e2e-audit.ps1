@@ -1,10 +1,7 @@
-﻿# GymSystem — realistic pre-production audit E2E (spec section 20)
+# GymSystem — realistic pre-production audit E2E (spec section 20)
 $ErrorActionPreference = "Stop"
 $node = (Get-Command node).Source
 $dataDir = Join-Path $env:TEMP "gymsystem-audit"
-
-Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $node } | Stop-Process -Force
-Start-Sleep -Milliseconds 600
 
 function Test-Port([int]$port) {
   try { $c = New-Object Net.Sockets.TcpClient; $r = $c.ConnectAsync("127.0.0.1", $port).Wait(300); $c.Close(); return $r } catch { return $false }

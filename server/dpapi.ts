@@ -27,12 +27,14 @@ export class DpapiError extends Error {
 }
 
 const ENCRYPT_TEMPLATE =
+  "Add-Type -AssemblyName System.Security;" +
   "$b=[Convert]::FromBase64String('{DATA}');" +
   "$e=[Convert]::FromBase64String('{ENT}');" +
   "$p=[System.Security.Cryptography.ProtectedData]::Protect($b,$e,'CurrentUser');" +
   "[Convert]::ToBase64String($p)";
 
 const DECRYPT_TEMPLATE =
+  "Add-Type -AssemblyName System.Security;" +
   "$b=[Convert]::FromBase64String('{DATA}');" +
   "$e=[Convert]::FromBase64String('{ENT}');" +
   "$p=[System.Security.Cryptography.ProtectedData]::Unprotect($b,$e,'CurrentUser');" +

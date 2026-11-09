@@ -116,6 +116,9 @@ describe("Security Audit Remediation Drill (TASK-264)", () => {
   describe("P3-003 Remediation: Member Portal Token Expiry and Integrity", () => {
     it("verifies valid token within TTL window", () => {
       const db = contextModule.getDbContext().db;
+      db.run(
+        "INSERT OR IGNORE INTO members (id, member_code, full_name, registration_date, status, created_at, updated_at) VALUES ('mem-123', 'B1-MEM-000001', 'Test Member', '2026-01-01', 'active', '2026-01-01', '2026-01-01')",
+      );
       const token = createPortalToken(db, "mem-123", "B1-MEM-000001");
       const verified = verifyPortalToken(db, token);
       expect(verified.memberId).toBe("mem-123");

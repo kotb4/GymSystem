@@ -576,7 +576,7 @@ export function ReceptionTab() {
                 className="bg-panel border border-neon/40 text-neon hover:bg-neon/15 font-bold text-xs h-9 px-3.5 gap-2 shadow-glow-sm"
               >
                 <MonitorPlay className="size-4" />
-                <span>كشك الحضور الذاتي 🖥️</span>
+                <span>كشك الحضور الذاتي</span>
               </Button>
 
               <Button
@@ -585,7 +585,7 @@ export function ReceptionTab() {
                 className="bg-neon hover:bg-neon/90 text-black font-bold text-xs h-9 px-3.5 gap-2 shadow-glow-sm"
               >
                 <UserPlus className="size-4" />
-                <span>مشترك جديد ➕</span>
+                <span>مشترك جديد</span>
               </Button>
             </div>
           </div>
@@ -1459,7 +1459,7 @@ function StatusPanel({
                   className="border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 font-bold text-xs h-7 px-3 gap-1.5 shadow-sm"
                 >
                   <span>خصم حصة ({sub.planName})</span>
-                  <span>⚡</span>
+                  <Zap className="size-3.5" />
                 </Button>
               )}
             </div>

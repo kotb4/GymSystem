@@ -7,6 +7,7 @@ import { diffDaysKeys, todayKey } from "@/core/dates";
 import { cn } from "@/utils/cn";
 import { UsersTab } from "@/components/staff/users-tab";
 import { PermissionsTab } from "@/components/staff/permissions-tab";
+import { PERMS } from "@/core/permissions";
 
 type StaffTab = "users" | "permissions";
 
@@ -103,7 +104,7 @@ export function StaffPage() {
               <ShieldCheck className="size-3.5" />
               <span>{t("nav.permissions")}</span>
               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 border border-white/[0.08]">
-                126 صلاحية
+                {PERMS.length} صلاحية
               </span>
             </button>
           )}

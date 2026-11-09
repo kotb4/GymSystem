@@ -260,6 +260,16 @@ export async function deleteClass(db: Db, actor: ServiceActor, classId: string):
   const className = str(cls.name);
 
   await db.transaction(async () => {
+    const consumed = db.all<{ consumed_subscription_id: string }>(
+      "SELECT consumed_subscription_id FROM class_bookings WHERE session_id IN (SELECT id FROM class_sessions WHERE class_id = ?) AND consumed_subscription_id IS NOT NULL",
+      [classId],
+    );
+    for (const c of consumed) {
+      db.run(
+        "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ?",
+        [nowStamp(), c.consumed_subscription_id],
+      );
+    }
     // 1. Delete all bookings for all sessions of this class
     db.run(
       "DELETE FROM class_bookings WHERE session_id IN (SELECT id FROM class_sessions WHERE class_id = ?)",
@@ -445,6 +455,16 @@ export async function deleteClassSession(db: Db, actor: ServiceActor, sessionId:
   requirePermission(actor, "classes.manage");
   const session = getSessionRow(db, sessionId);
   await db.transaction(async () => {
+    const consumed = db.all<{ consumed_subscription_id: string }>(
+      "SELECT consumed_subscription_id FROM class_bookings WHERE session_id = ? AND consumed_subscription_id IS NOT NULL",
+      [sessionId],
+    );
+    for (const c of consumed) {
+      db.run(
+        "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ?",
+        [nowStamp(), c.consumed_subscription_id],
+      );
+    }
     // Delete all bookings for this session
     db.run("DELETE FROM class_bookings WHERE session_id = ?", [sessionId]);
     // Delete the session
@@ -613,6 +633,13 @@ export async function cancelBooking(db: Db, actor: ServiceActor, bookingId: stri
   assertDepartmentAccess(actor, memberDepartmentById(db, String(row.member_id)));
   if (str(row.status) === "attended") throw errConflict("errors.bookingAttendedCancel");
   await db.transaction(async () => {
+    if (row.consumed_subscription_id) {
+      db.run(
+        "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ?",
+        [nowStamp(), String(row.consumed_subscription_id)],
+      );
+      db.run("UPDATE class_bookings SET consumed_subscription_id = NULL WHERE id = ?", [bookingId]);
+    }
     db.run("UPDATE class_bookings SET status = 'cancelled' WHERE id = ?", [bookingId]);
     recordAudit(db, actor, "BOOKING_CANCELLED", "class_booking", bookingId, {});
   });
@@ -658,6 +685,13 @@ ORDER BY CASE WHEN ? IS NOT NULL AND s.plan_id = ? THEN 0 ELSE 1 END, (s.session
           bookingId,
         ]);
       }
+    } else if (str(row.status) === "attended" && consumedSubId) {
+      db.run(
+        "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ?",
+        [nowStamp(), consumedSubId],
+      );
+      db.run("UPDATE class_bookings SET consumed_subscription_id = NULL WHERE id = ?", [bookingId]);
+      consumedSubId = null;
     }
     db.run("UPDATE class_bookings SET status = ? WHERE id = ?", [status, bookingId]);
     recordAudit(db, actor, status === "attended" ? "BOOKING_ATTENDED" : "BOOKING_CANCELLED", "class_booking", bookingId, { status });
@@ -1162,6 +1196,15 @@ ORDER BY CASE WHEN ? IS NOT NULL AND s.plan_id = ? THEN 0 ELSE 1 END, (s.session
             ]);
           }
         }
+      } else if (str(row.status) === "attended" && consumedSubId) {
+        db.run(
+          "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ?",
+          [nowStamp(), consumedSubId],
+        );
+        db.run("UPDATE class_bookings SET consumed_subscription_id = NULL WHERE id = ?", [
+          item.bookingId,
+        ]);
+        consumedSubId = null;
       }
 
       db.run("UPDATE class_bookings SET status = ? WHERE id = ?", [item.status, item.bookingId]);

@@ -225,6 +225,9 @@ export async function createSubscription(
   input: CreateSubscriptionInput,
 ): Promise<Subscription> {
   requirePermission(actor, "subscriptions.create");
+  if (input.price !== undefined && (!Number.isFinite(input.price) || input.price < 0)) {
+    throw errValidation("errors.planPriceInvalid");
+  }
   const member = getMemberRowById(db, input.memberId);
   if (!member) throw errNotFound("errors.memberNotFound");
   if (member.status === "archived") throw errConflict("errors.memberArchived");
@@ -930,6 +933,9 @@ export async function renewSubscription(
   input: { price?: number; notes?: string | null } = {},
 ): Promise<RenewResult> {
   requirePermission(actor, "subscriptions.create");
+  if (input.price !== undefined && (!Number.isFinite(input.price) || input.price < 0)) {
+    throw errValidation("errors.planPriceInvalid");
+  }
   const row = getSubscriptionRow(db, subscriptionId);
   if (!row) throw errNotFound("errors.subscriptionNotFound");
   if (row.status === "cancelled") throw errConflict("errors.subscriptionCancelled");
@@ -1011,10 +1017,6 @@ export async function purgeSubscription(
       .map((p) => p.id);
     if (payIds.length > 0) {
       const ph = payIds.map(() => "?").join(",");
-      db.run(
-        `DELETE FROM financial_ledger WHERE (ref_table = 'payments' AND ref_id IN (${ph})) OR (ref_table = 'payment_refunds' AND ref_id IN (SELECT id FROM payment_refunds WHERE payment_id IN (${ph})))`,
-        [...payIds, ...payIds],
-      );
       db.run(`DELETE FROM payment_refunds WHERE payment_id IN (${ph})`, payIds);
       db.run(`DELETE FROM payments WHERE id IN (${ph})`, payIds);
     }

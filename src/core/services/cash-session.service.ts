@@ -414,6 +414,7 @@ export function deleteCashSession(db: Db, actor: ServiceActor, sessionId: string
   requirePermission(actor, "cash.purge");
   const row = getSessionRow(db, sessionId);
   if (!row) throw errNotFound("errors.finance.sessionNotFound");
+  if (row.status !== "open") throw errValidation("errors.finance.cannotDeleteClosedSession");
 
   db.run("DELETE FROM cash_sessions WHERE id = ?", [sessionId]);
   recordAudit(db, actor, "CASH_SESSION_DELETED", "cash_session", sessionId, {
@@ -762,7 +763,7 @@ export async function depositToDrawer(
       box,
     });
 
-    recordAudit(db, actor, "CASH_DISCREPANCY", "cash_session", openSession.id, {
+    recordAudit(db, actor, "DRAWER_DEPOSIT", "cash_session", openSession.id, {
       depositId,
       amountMinor,
       note,

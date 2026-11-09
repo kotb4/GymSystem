@@ -112,8 +112,8 @@ src/
   api/                      Frontend client: fetch/RPC wrappers + shared types
   core/
     services/               ALL business logic (59 files, backend-only)
-    permissions.ts          Roles, 110 permissions, DB-backed grant cache
-    audit-actions.ts        Audit action enum (212 actions)
+    permissions.ts          Roles, 116 permissions, DB-backed grant cache
+    audit-actions.ts        Audit action enum (213 actions)
     errors.ts               AppError codes + i18n messageKeys
     dates.ts money.ts       Shared primitives (date keys, minor units)
   db/
@@ -125,7 +125,7 @@ src/
   contexts/auth-context.tsx Session state + hasPermission()
   routes/                   Route table + permission-gated NAV_ROUTES
   i18n/ar.ts                Arabic dictionary (flat-key lookup)
-tests/                      Vitest suites (97 files, node env), createTestDb() helper
+tests/                      Vitest suites (104 files, node env), createTestDb() helper
 scripts/                    build-server.mjs, e2e-smoke.ps1, e2e-audit.ps1,
                             check-rpc-consistency.cjs, windows/start-gymsystem.bat
 ```

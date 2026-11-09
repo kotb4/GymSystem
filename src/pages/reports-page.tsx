@@ -1502,7 +1502,7 @@ export function ReportsPage() {
 
                 {/* P&L Condensed Table */}
                 <div className="border border-panel-border rounded-lg overflow-hidden mb-6 text-xs divide-y divide-panel-border">
-                  <div className="bg-panel-header px-3 py-2 font-bold text-foreground">قائمة الدخل والأداء المالي (P&L Summary)</div>
+                  <div className="bg-panel-header px-3 py-2 font-bold text-foreground">قائمة الدخل والأداء المالي</div>
                   <div className="px-3 py-1.5 flex justify-between">
                     <span>إيرادات الاشتراكات والتجديدات</span>
                     <span dir="ltr" className="font-mono font-bold">{formatMinor(report.incomeStatement.subscriptionsRevenueMinor)}</span>
@@ -1700,7 +1700,7 @@ function AttendanceReportView({ range }: { range: { fromKey: string; toKey: stri
       {heatmap && heatmap.totalVisits > 0 && (
         <Card>
           <CardHeader
-            title="خريطة أوقات الذروة وازدحام الجيم (Peak Hours Heatmap)"
+            title="خريطة أوقات الذروة وازدحام الجيم"
             description={`توزيع زيارات الأعضاء على مدار ساعات اليوم وأيام الأسبوع (أكثر الأيام ازدحاماً: ${
               ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][
                 heatmap.busiestDayOfWeek

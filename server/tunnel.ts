@@ -21,10 +21,19 @@ let tunnelMode: "ephemeral" | "permanent" | "none" = "none";
 let intentionalStop = false;
 let restartTimeout: NodeJS.Timeout | null = null;
 
+let cachedBinInfo: { bin: string | null; checkedAt: number } | null = null;
+const BIN_CACHE_TTL_MS = 60_000;
+
 /**
  * Locate cloudflared binary across common Windows and environment locations.
+ * Uses filesystem checks first, then a single cached where.exe query with timeout to prevent blocking.
  */
 export function findCloudflaredBin(): string | null {
+  const now = Date.now();
+  if (cachedBinInfo && now - cachedBinInfo.checkedAt < BIN_CACHE_TTL_MS) {
+    return cachedBinInfo.bin;
+  }
+
   const commonPaths = [
     "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe",
     "C:\\Program Files\\cloudflared\\cloudflared.exe",
@@ -34,17 +43,19 @@ export function findCloudflaredBin(): string | null {
 
   for (const p of commonPaths) {
     if (p && fs.existsSync(p)) {
+      cachedBinInfo = { bin: p, checkedAt: now };
       return p;
     }
   }
 
-  // Check PATH if where.exe finds it
+  // Check PATH if where.exe finds it (cached to avoid repeated blocking execSync)
   if (process.platform === "win32") {
     try {
       const { execSync } = require("node:child_process");
-      const out = execSync("where.exe cloudflared", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      const out = execSync("where.exe cloudflared", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1500 });
       const firstLine = out.split(/\r?\n/)[0]?.trim();
       if (firstLine && fs.existsSync(firstLine)) {
+        cachedBinInfo = { bin: firstLine, checkedAt: now };
         return firstLine;
       }
     } catch {
@@ -52,25 +63,16 @@ export function findCloudflaredBin(): string | null {
     }
   }
 
-  return "cloudflared";
+  cachedBinInfo = { bin: null, checkedAt: now };
+  return null;
 }
 
 /**
- * Check if cloudflared is installed on the host.
+ * Check if cloudflared is installed on the host (cached, non-blocking).
  */
 export function isCloudflaredInstalled(): boolean {
   const bin = findCloudflaredBin();
-  if (bin && bin !== "cloudflared" && fs.existsSync(bin)) return true;
-  if (process.platform === "win32") {
-    try {
-      const { execSync } = require("node:child_process");
-      execSync("where.exe cloudflared", { stdio: "ignore" });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  return Boolean(bin && fs.existsSync(bin));
 }
 
 /**

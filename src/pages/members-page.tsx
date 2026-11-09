@@ -215,6 +215,7 @@ export function MembersPage() {
     {
       key: "code",
       header: t("members.code"),
+      className: "min-w-[130px]",
       render: (row) => (
         <span dir="ltr" className="font-semibold text-subtle tabnum">
           {row.code}

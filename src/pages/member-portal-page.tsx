@@ -121,10 +121,10 @@ export function MemberPortalPage() {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  // Load cached offline pass from localStorage if available
+  // Load cached offline pass from sessionStorage if available in current tab session
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("gymgate_cached_pass");
+      const raw = typeof window !== "undefined" ? sessionStorage.getItem("gymgate_cached_pass") : null;
       if (raw) {
         setCachedPass(JSON.parse(raw));
       }
@@ -154,10 +154,12 @@ export function MemberPortalPage() {
         setProfile(res);
         setIsServerClosed(false);
 
-        // Store token in localStorage for easy re-visits
-        localStorage.setItem("gymgate_member_token", token.trim());
-        if (res.member.memberCode) {
-          localStorage.setItem("gymgate_client_code", res.member.memberCode);
+        // Store token in sessionStorage for this tab session only
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem("gymgate_member_token", token.trim());
+          if (res.member.memberCode) {
+            sessionStorage.setItem("gymgate_client_code", res.member.memberCode);
+          }
         }
 
         // Generate QR Code for reception attendance scanner
@@ -184,7 +186,9 @@ export function MemberPortalPage() {
             gymName: res.gymInfo?.name,
             cachedAt: new Date().toLocaleDateString("ar-EG"),
           };
-          localStorage.setItem("gymgate_cached_pass", JSON.stringify(passData));
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem("gymgate_cached_pass", JSON.stringify(passData));
+          }
           setCachedPass(passData);
         } catch {
           // ignore cache error
@@ -219,9 +223,21 @@ export function MemberPortalPage() {
     [],
   );
 
-  // Initial Boot: check URL token or stored token
+  const handleExit = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("gymgate_member_token");
+      sessionStorage.removeItem("gymgate_client_code");
+      sessionStorage.removeItem("gymgate_cached_pass");
+    }
+    setProfile(null);
+    setQrDataUrl("");
+    setCachedPass(null);
+    setError(null);
+  };
+
+  // Initial Boot: check URL token or stored session token
   useEffect(() => {
-    const savedToken = localStorage.getItem("gymgate_member_token");
+    const savedToken = typeof window !== "undefined" ? sessionStorage.getItem("gymgate_member_token") : "";
     const effectiveToken = tokenParam || savedToken || "";
 
     if (effectiveToken) {
@@ -283,6 +299,16 @@ export function MemberPortalPage() {
               </p>
             </div>
           </div>
+          {profile && (
+            <button
+              type="button"
+              onClick={handleExit}
+              className="flex items-center gap-1.5 text-xs text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 rounded-xl border border-rose-500/30 transition active:scale-95 font-bold"
+              title="إنهاء الجلسة والخروج"
+            >
+              <span>خروج</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -317,7 +343,7 @@ export function MemberPortalPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const savedToken = localStorage.getItem("gymgate_member_token") || "";
+                    const savedToken = typeof window !== "undefined" ? sessionStorage.getItem("gymgate_member_token") || "" : "";
                     void loadProfile(savedToken);
                   }}
                   className="inline-flex items-center gap-2 bg-[#0055FF] hover:bg-[#1E6BFF] active:bg-[#0044CC] text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-glow-sm border border-[#1E6BFF]/40 active:scale-95 transition"

@@ -335,8 +335,15 @@ describe("Adversarial Challenger 2 — Deep Edge Case Verification Suite", () =>
         department: "men",
       });
 
-      // Men receptionist updates the department to women
-      await updateMember(db, menRecep, menMember.id, {
+      // Men receptionist is blocked from updating department to women (R1 / MOD-02)
+      await expect(
+        updateMember(db, menRecep, menMember.id, {
+          department: "women" as any,
+        }),
+      ).rejects.toMatchObject({ messageKey: "errors.departmentAccessDenied" });
+
+      // Owner reassigns member to women department
+      await updateMember(db, owner, menMember.id, {
         department: "women" as any,
       });
 
@@ -489,16 +496,16 @@ describe("Adversarial Challenger 2 — Deep Edge Case Verification Suite", () =>
       expect(report.revenueMinor).toBe(expectedGrossRevenue);
 
       // 2. Invariant: COGS and Refunds Deductions
-      // COGS on 2 sold items: 12,000 minor
-      expect(inc.cogsMinor).toBe(12_000);
+      // COGS on 1 net sold item (2 sold - 1 returned): 6,000 minor
+      expect(inc.cogsMinor).toBe(6_000);
       expect(inc.refundsMinor).toBe(10_000);
       expect(inc.returnsMinor).toBe(10_000);
 
-      // Gross Profit = 195,000 - 12,000 (COGS) - 10,000 (refunds) - 10,000 (returns) = 163,000 minor
-      const expectedGrossProfit = expectedGrossRevenue - 12_000 - 10_000 - 10_000;
+      // Gross Profit = 195,000 - 6,000 (COGS) - 10,000 (refunds) - 10,000 (returns) = 169,000 minor
+      const expectedGrossProfit = expectedGrossRevenue - 6_000 - 10_000 - 10_000;
       expect(inc.grossProfitMinor).toBe(expectedGrossProfit);
 
-      // Gross Margin Percent = Math.round((163,000 / 195,000) * 100) = 84%
+      // Gross Margin Percent = Math.round((169,000 / 195,000) * 100) = 87%
       expect(inc.grossMarginPercent).toBe(Math.round((expectedGrossProfit / expectedGrossRevenue) * 100));
 
       // 3. Invariant: Operating Expenses and Net Profit
@@ -506,11 +513,11 @@ describe("Adversarial Challenger 2 — Deep Edge Case Verification Suite", () =>
       expect(inc.rentUtilitiesExpensesMinor).toBe(30_000);
       expect(inc.totalExpensesMinor).toBe(80_000);
 
-      // Net Profit = Gross Profit (163,000) - Total Expenses (80,000) = 83,000 minor
+      // Net Profit = Gross Profit (169,000) - Total Expenses (80,000) = 89,000 minor
       const expectedNetProfit = expectedGrossProfit - 80_000;
       expect(inc.netProfitMinor).toBe(expectedNetProfit);
 
-      // Net Margin Percent = Math.round((83,000 / 195,000) * 100) = 43%
+      // Net Margin Percent = Math.round((89,000 / 195,000) * 100) = 46%
       expect(inc.netMarginPercent).toBe(Math.round((expectedNetProfit / expectedGrossRevenue) * 100));
     });
 

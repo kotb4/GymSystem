@@ -105,7 +105,7 @@ describe("hard-delete surfaces for previously non-deletable entities (ADR-008)",
         "SELECT COUNT(*) AS c FROM financial_ledger WHERE ref_table = 'salaries' AND ref_id = ?",
         [salary.id],
       ),
-    ).toBe(0);
+    ).toBe(1); // BUG-01/PROP-01: ledger immutability retains audit rows
     expect(db.count("SELECT COUNT(*) AS c FROM expenses")).toBe(expensesBefore);
   });
 
@@ -172,9 +172,11 @@ describe("hard-delete surfaces for previously non-deletable entities (ADR-008)",
       expect.objectContaining({ code: "FORBIDDEN" }),
     );
 
-    // owner (with cash.purge) can delete the closed session
-    await deleteCashSession(db, owner, reopened.id);
-    expect(listCashSessions(db, owner, {}).total).toBe(0);
+    // owner cannot delete a closed session (BUG-02 / PROP-02: closed sessions are permanent)
+    expect(() => deleteCashSession(db, owner, reopened.id)).toThrow(
+      expect.objectContaining({ code: "VALIDATION", message: "errors.finance.cannotDeleteClosedSession" }),
+    );
+    expect(listCashSessions(db, owner, {}).total).toBe(1);
   });
 
   it("deletes a class with recurrences and sessions", async () => {

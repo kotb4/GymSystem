@@ -1,5 +1,5 @@
-import { addDaysKey, nowStamp, secondsBetweenStamps, todayKey } from "@/core/dates";
-import { errNotFound } from "@/core/errors";
+import { addDaysKey, isValidDateKey, nowStamp, secondsBetweenStamps, todayKey } from "@/core/dates";
+import { errNotFound, errValidation } from "@/core/errors";
 import { requirePermission, type ServiceActor } from "@/core/permissions";
 import type { Db, Row } from "@/db/engine";
 import { assignDocNo } from "./document-numbers.service";
@@ -9,6 +9,7 @@ import { getOccupancyDurationMinutes, isAutoCheckoutOverdueEnabled, readSetting,
 import { getMemberRowById } from "./members.service";
 import { activeTrialForMember } from "./trials.service";
 import { applyEarnRule, loyaltyUsableCreditMinor } from "./loyalty.service";
+import { assertDepartmentAccess } from "./department";
 
 import { getLocalBranchId } from "@/core/branch";
 
@@ -150,8 +151,9 @@ export async function recordCheckIn(
   input: { barcode: string; deviceIdentifier?: string },
 ): Promise<CheckInResult> {
   requirePermission(actor, "checkin.create");
-  const barcode = input.barcode.trim().toUpperCase();
-  if (barcode === "") return { kind: "denied", reason: "CARD_UNKNOWN", barcode };
+  const rawBarcode = typeof input?.barcode === "string" ? input.barcode.trim().toUpperCase() : "";
+  if (rawBarcode === "") return { kind: "denied", reason: "CARD_UNKNOWN", barcode: "" };
+  const barcode = rawBarcode;
 
   const card = getCardByBarcode(db, barcode);
   if (!card) return { kind: "denied", reason: "CARD_UNKNOWN", barcode };
@@ -161,6 +163,7 @@ export async function recordCheckIn(
 
   const member = getMemberRowById(db, card.member_id);
   if (!member) return { kind: "denied", reason: "CARD_NOT_LINKED", barcode };
+  assertDepartmentAccess(actor, member.department);
   if (member.deleted_at) {
     return {
       kind: "denied",
@@ -306,7 +309,7 @@ export async function recordCheckIn(
   if (subscription.allowed_days) {
     try {
       const allowed = JSON.parse(subscription.allowed_days) as (number | string)[];
-      const currentDay = new Date().getDay();
+      const currentDay = new Date(today + "T00:00:00").getDay();
       if (
         Array.isArray(allowed) &&
         allowed.length > 0 &&
@@ -468,6 +471,9 @@ export async function recordCheckOut(
   attendanceId?: string,
 ): Promise<{ kind: "success"; checkoutAt: string } | { kind: "denied"; reason: "NOT_IN_OR_DONE" }> {
   requirePermission(actor, "checkin.create");
+  if (!memberId || typeof memberId !== "string" || !memberId.trim()) {
+    return { kind: "denied", reason: "NOT_IN_OR_DONE" };
+  }
   let open: { id: string; checkin_at: string } | null = null;
   if (attendanceId) {
     open = db.first<{ id: string; checkin_at: string }>(
@@ -660,6 +666,9 @@ export function listRecentCheckIns(
 }
 
 export function countCheckInsOnDate(db: Db, dateKey: string): number {
+  if (typeof dateKey !== "string" || !isValidDateKey(dateKey)) {
+    throw errValidation("errors.invalidDate");
+  }
   return db.count(
     "SELECT COUNT(*) FROM attendance WHERE deleted_at IS NULL AND checkin_at >= ? AND checkin_at < ?",
     [`${dateKey} 00:00:00`, `${addDaysKey(dateKey, 1)} 00:00:00`],

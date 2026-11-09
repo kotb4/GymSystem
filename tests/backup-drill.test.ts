@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServiceActor } from "@/core/permissions";
@@ -126,6 +126,10 @@ describe("Test 6: Backup Integrity & Disaster Recovery Drill", () => {
       const snapshotBytes = backupsModule.readSnapshotBytes(owner, snapshot.fileName);
       expect(snapshotBytes.length).toBe(snapshot.sizeBytes);
 
+      // Preserve backup master key for disaster recovery if encrypted
+      const keyFile = join(dirOrigin, "Config", "backup-key.json");
+      const savedKey = existsSync(keyFile) ? readFileSync(keyFile) : null;
+
       // Phase 3: Total Disaster Simulation (Close handles and completely delete origin directory)
       console.log("\n3. 💥 Simulating Complete Data Destruction (Wiping entire database and files tree)...");
       contextModule.closeDatabase();
@@ -136,6 +140,10 @@ describe("Test 6: Backup Integrity & Disaster Recovery Drill", () => {
       console.log("\n4. 🔄 Initiating Disaster Recovery onto clean, wiped environment...");
       const dirDest = mkdtempSync(join(tmpdir(), "gym-drill-dest-"));
       process.env.GYMSYSTEM_DATA_DIR = dirDest;
+      if (savedKey) {
+        mkdirSync(join(dirDest, "Config"), { recursive: true });
+        writeFileSync(join(dirDest, "Config", "backup-key.json"), savedKey);
+      }
 
       // Boot clean environment
       const ctxDest = contextModule.openDatabase();

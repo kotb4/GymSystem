@@ -22,6 +22,7 @@ import {
   Ruler,
   Weight,
   UserCheck,
+  ScanLine,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useT } from "@/i18n";
@@ -50,6 +51,7 @@ interface MemberHeaderProps {
   onNewSubscription?: () => void;
   onRecordPayment?: () => void;
   onInviteGuest?: () => void;
+  onCheckin?: () => void;
 }
 
 function AttributeChip({
@@ -89,6 +91,7 @@ export function MemberHeader({
   onNewSubscription,
   onRecordPayment,
   onInviteGuest,
+  onCheckin,
 }: MemberHeaderProps) {
   const t = useT();
   const { actor, hasPermission, isFeatureEnabled } = useAuth();
@@ -181,7 +184,7 @@ export function MemberHeader({
   return (
     <Card className="overflow-hidden">
       {/* 1. Hero / Main Info & Action Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 bg-panel/40 border-b border-line">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-5 bg-panel/40 border-b border-line">
         {/* Right side (RTL): Avatar + Member Header Essentials */}
         <div className="flex items-center gap-4 min-w-0">
           <div className="relative shrink-0">
@@ -273,7 +276,7 @@ export function MemberHeader({
         </div>
 
         {/* Left side (RTL): Actions Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/members"
             className="grid size-9 place-items-center rounded-xl border border-line text-subtle transition-colors hover:border-line-strong hover:text-ink bg-surface"
@@ -294,6 +297,17 @@ export function MemberHeader({
             <Button variant="secondary" onClick={onRecordPayment}>
               <Banknote className="size-4" />
               <span>{t("pay.addPayment")}</span>
+            </Button>
+          )}
+
+          {!archived && isFeatureEnabled("featureAttendanceEnabled") && hasPermission("checkin.create") && onCheckin && (
+            <Button
+              variant="secondary"
+              onClick={onCheckin}
+              className="border-emerald-500/30 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 font-bold"
+            >
+              <ScanLine className="size-4" />
+              <span>{t("members.qaCheckin")}</span>
             </Button>
           )}
 

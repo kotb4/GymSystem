@@ -10,6 +10,12 @@ function hashToken(token: string): string {
 
 export const SESSION_COOKIE = "gymsystem_session";
 
+export function getSessionCookieName(port?: number | string): string {
+  const p = Number(port);
+  if (!p || p === 8890) return SESSION_COOKIE;
+  return `${SESSION_COOKIE}_${p}`;
+}
+
 /** Create a server-owned session row; only the opaque token leaves the server. */
 export function createSessionToken(db: Db, userId: string): string {
   const token = crypto.randomBytes(32).toString("hex");

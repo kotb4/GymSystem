@@ -246,30 +246,32 @@
 ┌─────────────────────────────────────────────────────────────┐
 │                   Node.js Local Backend (>=22.5.0)          │
 │  • Whitelisted RPC Registry (59 Domain Services)            │
-│  • RBAC Permissions Cache (110 Grants)                      │
+│  • RBAC Permissions Cache (116 Grants)                      │
 │  • Sessions via HttpOnly Cookies (Argon2id Passwords)       │
 │  • Distributed Branch Sync (x-sync-secret)                  │
 │  • WhatsApp Engine Gateway                                  │
 │  • Cloudflare Tunnel & Tailscale Monitoring                 │
+│  • Strict Read-Only Mode (HTTP 423 Locked Protection)       │
+│  • Timing Attack & Injection Hardening (Argon2id dummy hash)│
 └──────────────────────────────┬──────────────────────────────┘
                                │ node:sqlite (Synchronous, WAL)
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
-│           SQLite Database (%LOCALAPPDATA%\GymSystem)        │
-│  • Database/gym.db (66 Append-Only Migrations v1..v66)      │
+│           SQLite Database (%LOCALAPPDATA%\GymGate)          │
+│  • Database/gym.db (67 Append-Only Migrations v1..v67)      │
 │  • High-Speed Composite Indexes (Cards, Subs, Attendance)   │
 │  • Files/ (Photos, InBody PDFs, Attachments)                │
-│  • Backups/ (.gymbak Encrypted Snapshots)                   │
+│  • Backups/ (.gymbak Encrypted Snapshots via DPAPI/AES-GCM) │
 │  • Logs/server.log                                          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### ⚡ القواعد الذهبية الخمس للتعامل مع الكود (5 Golden Rules):
 1. **قاعدة البيانات المحلية هي المصدر الوحيد للحقيقة (Single Source of Truth):** المتصفح لا يخزن أي بيانات أعمال إطلاقاً، وكل العمليات تنفذ داخل السيرفر في خدمات `src/core/services/` ويتم استدعاؤها عبر `/api/rpc`.
-2. **الترقيات تضاف فقط ولا تعدل (Append-Only Migrations v1..v66):** لا يتم تعديل أو حذف أي ترقية سابقة في `src/db/migrations.ts`؛ أي تعديل يتم بإنشاء نسخة ترقية تالية.
+2. **الترقيات تضاف فقط ولا تعدل (Append-Only Migrations v1..v67):** لا يتم تعديل أو حذف أي ترقية سابقة في `src/db/migrations.ts`؛ أي تعديل يتم بإنشاء نسخة ترقية تالية.
 3. **تعدد الفروع والمزامنة (Multi-Branch Scoping):** الفرع الرئيسي على المنفذ `8890` والفرعي على `8895+`، والرموز والأرقام مؤطرة ببادئة الفرع لمنع تضارب المعرفات.
-4. **بروتوكول التحقق الإلزامي:** اجتياز جميع الاختبارات الـ 1,006 عبر 94 ملفاً (100% green)، فحص TypeScript النظيف للواجهة والسيرفر (0 errors)، ومزامنة التوثيق `npm run sync:docs`.
-5. **تحديث الملف التنفيذي تلقائياً:** بناء النسخة التنفيذية الحديثة دائماً عبر `npm run build:exe` لإنتاج `dist-exe/GymGate.exe`.
+4. **بروتوكول التحقق الإلزامي:** اجتياز جميع الاختبارات الـ 1,121 عبر 102 ملفاً (100% green)، فحص TypeScript النظيف للواجهة والسيرفر (0 errors)، ومزامنة التوثيق `npm run sync:docs`.
+5. **تحديث الملف التنفيذي تلقائياً:** بناء النسخة التنفيذية الحديثة دائماً عبر `npm run build:exe` لإنتاج `dist-exe/GymGate.exe` و `dist-exe/GymSystem.exe`.
 
 ---
 

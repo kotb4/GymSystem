@@ -84,10 +84,11 @@ referenceNo: string | null;
 export interface RecordPaymentInput {
   memberId: string;
   subscriptionId?: string | null;
-  baseAmountMinor: number;
+  baseAmountMinor?: number;
+  amountMinor?: number;
   discountKind?: DiscountKind;
   discountValue?: number;
-  paidAmountMinor: number;
+  paidAmountMinor?: number;
   methodCode: string;
   referenceNo?: string | null;
   notes?: string | null;
@@ -190,11 +191,14 @@ export async function recordPayment(
 
   const kind: DiscountKind = input.discountKind ?? "none";
   if (kind !== "none") requirePermission(actor, "payments.discount");
-  const baseMinor = Math.round(input.baseAmountMinor);
+  const rawBase = input.baseAmountMinor ?? input.amountMinor;
+  if (rawBase === undefined) throw errValidation("errors.finance.invalidAmount");
+  const baseMinor = Math.round(rawBase);
   assertNonNegativeInteger(baseMinor, "errors.finance.invalidAmount");
   const discount = computeDiscount(baseMinor, kind, input.discountValue ?? 0);
 
-  const paidMinor = Math.round(input.paidAmountMinor);
+  const rawPaid = input.paidAmountMinor ?? input.amountMinor ?? discount.netMinor;
+  const paidMinor = Math.round(rawPaid);
   const split = computePaymentSplit(discount.netMinor, paidMinor);
   if (split.netMinor === 0 && split.paidMinor === 0) {
     throw errValidation("errors.finance.zeroPayment");
@@ -253,6 +257,7 @@ export async function recordPayment(
           getLocalBranchId(db),
         ],
       );
+      assignDocNo(db, "payment", id, paidAt, actor);
       insertLedgerEntry(db, {
         entryType: "payment",
         refTable: "payments",
@@ -675,4 +680,17 @@ export function listActiveMethods(db: Db): Array<{ code: string; labelAr: string
       "SELECT code, label_ar FROM payment_methods WHERE is_active = 1 ORDER BY sort_order",
     )
     .map((r) => ({ code: r.code, labelAr: r.label_ar }));
+}
+
+export function backfillMissingReceiptNos(db: Db): number {
+  const rows = db.all<{ id: string; paid_at: string; created_by: string }>(
+    "SELECT id, paid_at, created_by FROM payments WHERE receipt_no IS NULL OR receipt_no = '' ORDER BY created_at ASC",
+  );
+  if (rows.length === 0) return 0;
+  return db.transaction(() => {
+    for (const r of rows) {
+      assignDocNo(db, "payment", r.id, r.paid_at, r.created_by);
+    }
+    return rows.length;
+  });
 }

@@ -267,7 +267,7 @@ interface RawMatch {
  * Numbers exist in shapes: legacy `POS-000001`, `B1-RCP-2026-000123`,
  * and new `B1-U1-RCP-2026-000123` / `U1-RCP-2026-000123`.
  */
-function matchForms(rawQuery: string): { exacts: string[]; seq: string } {
+function matchForms(db: Db, rawQuery: string): { exacts: string[]; seq: string } {
   const query = rawQuery.trim().toUpperCase();
   const exacts = new Set<string>([query]);
   // Strip a leading branch token like `B1-` / `B2-`.
@@ -276,6 +276,14 @@ function matchForms(rawQuery: string): { exacts: string[]; seq: string } {
   // Also strip branch + user code, e.g. `B1-U1-RCP-...` -> `RCP-...` or `U1-RCP-...` -> `RCP-...`
   const withoutPrefixes = query.replace(/^(?:[A-Z0-9]{1,6}-){1,2}(?=[A-Z]{2,}-)/, "");
   exacts.add(withoutPrefixes);
+
+  const branch = getLocalBranchPrefix(db);
+  if (branch) {
+    exacts.add(`${branch}-${query}`);
+    exacts.add(`${branch}-${withoutBranch}`);
+    exacts.add(`${branch}-${withoutPrefixes}`);
+  }
+
   // The sequence is the LAST purely-numeric hyphen-separated token.
   const parts = query.split("-").filter(Boolean);
   const numeric = parts.filter((p) => /^\d+$/.test(p));
@@ -301,7 +309,7 @@ export function searchByDocNo(db: Db, actor: ServiceActor, rawQuery: string): Do
   const query = String(rawQuery ?? "").trim();
   if (!query) throw errValidation("errors.finance.docNoRequired");
 
-  const { exacts, seq } = matchForms(query);
+  const { exacts, seq } = matchForms(db, query);
   const extra = (spec: KindSpec) => (spec.extraWhere ? `AND ${spec.extraWhere}` : "");
   const project = (spec: KindSpec) =>
     `SELECT x.id AS row_id,

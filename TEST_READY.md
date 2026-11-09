@@ -1,82 +1,100 @@
-# TEST_READY.md — Reception Peak-Hours (7–10 PM) Operational Suite Ready
+# TEST_READY.md — Remediation Verification Test Suite Ready
 
-**Status**: READY (100% Passing)  
-**Timestamp**: 2026-10-19T04:18:00Z  
-**Author**: E2E Test Writer (`test_writer_peak`)  
-**Target Suite**: `tests/e2e-reception-peak-hours.test.ts`  
+## 1. Test Suite Delivery Summary
+
+The opaque-box E2E Remediation & Hardening verification suite has been implemented and verified:
+- **Test Suite File**: `tests/e2e-audit-remediation.test.ts`
+- **Architecture Documentation**: `TEST_INFRA.md`
+- **Total Test Cases**: **80** discrete tests spanning 4 comprehensive tiers.
+- **Execution Engine**: Vitest runner in Node.js environment with isolated SQLite temporary databases and live HTTP subprocess server on port 8894.
 
 ---
 
-## 1. Test Execution Command
+## 2. Test Execution Baseline Results
 
-To execute the complete 4-tier Reception Peak-Hours E2E test suite:
-
+### Runner Command
 ```bash
-npx vitest run tests/e2e-reception-peak-hours.test.ts
+npx vitest run tests/e2e-audit-remediation.test.ts
 ```
 
+### Baseline Summary
+- **Total Tests**: 80
+- **Passed**: 52 tests (65.0%)
+- **Failed**: 28 tests (35.0%)
+- **Execution Duration**: ~175 seconds
+
+### Test Result Significance
+The 52 passing tests verify baseline integrity, existing contracts, and R9 non-negotiable invariants (such as developer backdoor account operationality and standard check-in workflows).
+The 28 failing tests are **intentional, authoritative defect assertions**. They directly replicate and prove the existence of requirements R1 through R8 before the implementation workers apply fixes.
+
 ---
 
-## 2. Test Verification Results
+## 3. Discovered Implementation Defects & Escalation Matrix
 
+The 28 failing tests map to 14 concrete implementation bugs across the 3 milestone assignments:
+
+### Milestone M1: Security & Isolation Track (Assigned to Worker M1)
+1. **R1 / MOD-02 (Area 1, Tests 1.2, 1.3, 1.5)**:
+   - `createMember` and `updateMember` in `src/core/services/members.service.ts` do not invoke `assertDepartmentAccess(actor, values.department)`. Reception staff with `department = 'men'` can create female members or reassign male members to the female department.
+   - `getMemberPortalUrl` in `src/core/services/member-portal.service.ts` does not enforce department access, permitting male receptionists to generate portal tokens for female members.
+2. **R2 / LIVE-02 (Area 2, Tests 2.1, 2.2, 2.3 & Tier 3 Test 3.2)**:
+   - `invokeRpc` in `server/rpc/registry.ts` does not inspect `system_readonly === '1'`. Mutating RPC requests execute or return 400 validation errors rather than returning HTTP 423 `LOCKED`.
+3. **R4 / LIVE-03 (Area 3, Tests 3.1, 3.2, 3.3, 3.4, 3.5)**:
+   - `server/index.ts` allows loopback unauthenticated callers to trigger `POST /api/system/shutdown`, `GET /api/system/tunnel-status`, `POST /api/system/start-cloudflare-tunnel`, and `POST /api/system/stop-tunnel`.
+   - Tunnel endpoints lack owner-only role enforcement; non-owner staff are not rejected with HTTP 403.
+4. **R5 / LIVE-04 / MOD-03 (Area 4, Tests 4.1, 4.3, 4.5, 4.6)**:
+   - `src/core/services/member-portal.service.ts` relies on a static fallback secret rather than generating and reading a dynamic 256-bit DB secret from `settings`.
+   - Portal tokens lack timestamp-based 7-day TTL expiration.
+   - `verifyPortalToken` only parses the token signature and does not verify whether the referenced member is currently active or soft-deleted (`deleted_at IS NOT NULL`).
+
+### Milestone M2: Financial & Store Integrity Track (Assigned to Worker M2)
+5. **R7 / MOD-05 / LIVE-06 (Area 5, Tests 5.3, 5.4, Tier 4 Test 4.1)**:
+   - In `src/core/services/financial-report.service.ts`, `netResultMinor` is calculated as `revenue - refunds - expenses`, omitting Cost of Goods Sold (`cogsMinor`). Consequently, `netResultMinor` diverges from `incomeStatement.netProfitMinor`.
+   - In `src/core/services/dashboard.service.ts`, `finance.net` omits `cogsMinor`, creating inconsistency between the Executive Dashboard and the P&L report.
+6. **R7 Boundary (Tier 2, Test B2.2)**:
+   - Store return refunds do not reverse COGS in period reports.
+7. **R8.1 / MOD-06 (Area 8, Tests 8.1, 8.2, 8.3 & Tier 3 Test 3.3)**:
+   - In `src/core/services/store.service.ts`, `getStoreStats` unconditionally checks `requirePermission(actor, "store.profit")`. Reception staff who possess only `store.view` receive an HTTP 403 `FORBIDDEN` error. `getStoreStats` must allow `store.view` users to query sales volume while nullifying profit fields (`grossProfitMinor`, `costMinor`).
+
+### Milestone M3: System Hardening & Defensive Controls (Assigned to Worker M3)
+8. **R3 / MOD-04 / LIVE-05 (Area 6, Test 6.1)**:
+   - `server/index.ts` `/api/auth/me` does not return the `featureFlags` dictionary in its response payload.
+9. **R6 / MOD-07 / LIVE-07 (Area 7, Tests 7.1, 7.2, 7.4, 7.5, 7.6)**:
+   - In `server/backups.ts`, `createServerBackup` creates unencrypted plaintext ZIP files by default unless a password is explicitly provided. Default backups must be encrypted with the `GYMBAK2\0` container format.
+   - `/api/backups/download` lacks owner-only role protection; staff with lower roles are not rejected with HTTP 403.
+10. **R8.2 / LIVE-08 (Area 9, Tests 9.2, 9.3 & Tier 2 Test B1.3)**:
+    - Member search in `src/core/services/members.service.ts` does not bound query string length. Search inputs > 200 characters execute normally instead of throwing an HTTP 400 validation error (`errValidation`).
+11. **R8.3 / LIVE-09 (Area 10, Test 10.3)**:
+    - In `src/core/services/auth.service.ts`, `login` returns early when a username is not found, creating a measurable timing discrepancy between non-existent users and wrong passwords. Dummy password verification is required to equalize timing.
+12. **R8.4 / LIVE-09 (Area 11, Tests 11.1, 11.2, 11.3, 11.4)**:
+    - `server/index.ts` response headers for static HTML and `/portal` do not include `Content-Security-Policy`.
+
+---
+
+## 4. How Implementation Workers Verify Their Fixes
+
+Workers can execute targeted Vitest filters to verify that their implementations transition failing tests to passing:
+
+### For Worker M1:
+```bash
+npx vitest run tests/e2e-audit-remediation.test.ts -t "Tier 1 - Area 1|Tier 1 - Area 2|Tier 1 - Area 3|Tier 1 - Area 4"
 ```
- RUN  v4.1.11 D:/Systems/Gym
+*Expected after M1 fix: All 23 tests in Areas 1, 2, 3, and 4 pass.*
 
- ✓ tests/e2e-reception-peak-hours.test.ts (61 tests) 33818ms
-
- Test Files  1 passed (1)
-      Tests  61 passed (61)
-   Start at  07:13:02
-   Duration  35.05s (transform 696ms, setup 0ms, import 949ms, tests 33.82s, environment 0ms)
+### For Worker M2:
+```bash
+npx vitest run tests/e2e-audit-remediation.test.ts -t "Tier 1 - Area 5|Tier 1 - Area 8|Financial & Store Boundaries"
 ```
+*Expected after M2 fix: All 15 tests in Areas 5, 8, and Financial Boundaries pass.*
 
----
+### For Worker M3:
+```bash
+npx vitest run tests/e2e-audit-remediation.test.ts -t "Tier 1 - Area 6|Tier 1 - Area 7|Tier 1 - Area 9|Tier 1 - Area 10|Tier 1 - Area 11|Search Boundaries"
+```
+*Expected after M3 fix: All 31 tests in Areas 6, 7, 9, 10, 11, and Search Boundaries pass.*
 
-## 3. Test Counts Per Tier & Feature Area
-
-| Tier | Category / Feature Area | Count | Status |
-|------|-------------------------|-------|--------|
-| **Tier 1** | **R1: Barcode Burst Detection & Layout-Independent Scanner** | 6 | PASS |
-| **Tier 1** | **R2: Atomic Attendance Check-in & Duplicate Sentinel** | 6 | PASS |
-| **Tier 1** | **R3: Freeze Extension Math & Modaled Unfreeze** | 6 | PASS |
-| **Tier 1** | **R4: Debounced Real-Time Search & KPI Decoupling** | 5 | PASS |
-| **Tier 1** | **R5: Atomic Shift Handover & Real-Time Treasury Close** | 5 | PASS |
-| **Tier 1** | **R6: Payment Submit Lock & Unified Dues Batch Settlement** | 6 | PASS |
-| **Tier 1** | **R7: Cross-Department Barriers & Manager Override** | 6 | PASS |
-| **Tier 1** | **R8: Peak Hours Database Indexing (Migration v66) & Node Runtime** | 6 | PASS |
-| **Tier 1** | **R9: Keyboard-First Hotkeys (F1–F4) & Input Trapping** | 5 | PASS |
-| **Tier 2** | **Boundary & Corner Cases (0s/3s window, freeze math, batch debt rollback, override auth, dept lock)** | 6 | PASS |
-| **Tier 3** | **Cross-Feature Workflows (Swipe frozen -> Override -> Unfreeze -> Checkin -> Settle debts; Concurrent treasury)** | 2 | PASS |
-| **Tier 4** | **Real-World 7–10 PM Rush Simulation (50+ rapid interleaved actions & peak rush integrity audit)** | 2 | PASS |
-| **Total** | **Comprehensive Reception Peak-Hours E2E Test Suite** | **61** | **100% PASS** |
-
----
-
-## 4. Key Subsystem Capabilities Verified
-
-1. **R1: Barcode Scanner Resilience**: Layout translation (`لا1-ةثة-000001` -> `B1-MEM-000001`), Lam-Alef ligatures (`لا` -> `b`, `لآ` -> `B`), Arabic-Indic digits (`٠-٩` -> `0-9`), <50ms keystroke timing burst vs human typing distinction, autofocus trapping via `data-scanner-input="true"`, and prefix/suffix stripping.
-2. **R2: Atomic Check-in & Duplicate Sentinel**: Immediate duplicate check-in rejection within `duplicateWindowSeconds` inside write transaction, session package protection ensuring zero multi-session deduction during rapid double-swipes, trial duplicate protection, full denial reason matrix (CARD_UNKNOWN, CARD_BLOCKED, CARD_LOST, CARD_UNLINKED, MEMBER_DELETED, NO_SESSIONS_LEFT).
-3. **R3: Freeze Extension Math**: Exact missed days calculation preventing overcompensation (+0 days for same-day unfreeze, exactly N days for multi-day freeze), freeze duration cap enforcement, configurable `freeze_extends_expiry` respect, and interactive unfreeze decision modal trigger (returns FROZEN denial instead of silent auto-unfreeze).
-4. **R4: Debounced Search & KPI Decoupling**: 250ms debounced member and subscription filtering, search term clearing resetting pagination, and treasury cash sessions listing defaulting to `todayKey()`.
-5. **R5: Treasury Shift Handover**: `closeCashSession` executing under SQLite `BEGIN IMMEDIATE` transaction, automated calculation of expected closing cash vs counted cash, zero drift on exact counts, permanent recording of positive and negative cash discrepancies, audit logging of `CASH_SESSION_CLOSED` and `CASH_DISCREPANCY`, and closed session protection.
-6. **R6: Unified Batch Debt Settlement & Lock**: `settleMemberDuesBatch` settling subscription and store credit debts in a single atomic transaction, all-or-nothing rollback on any debt failure or overpayment, atomic `financial_ledger` creation, and double-submit lock during pending RPC.
-7. **R7: Department Scoping & Manager Override**: Strict department isolation between male and female sections (`assertDepartmentAccess`), manager override authorization via 4-digit PIN or Manager/Owner credentials, rejection of invalid PINs, passwords, or inactive staff, and comprehensive audit trail (`MANAGER_OVERRIDE`) recording user, manager, reason, and target entity.
-8. **R8: Peak Hours Database Indexes (Migration v66)**: Verified presence and performance of indexes `idx_cards_barcode_status`, `idx_subs_member_status_dates`, `idx_attendance_member_checkin`, `idx_payments_sub_status`, `idx_cash_sessions_box_opened`, and Node runtime requirement (`>=22.5.0`).
-9. **R9: Keyboard Hotkeys**: Function keys `F1` (focus search / cancel browser help), `F2` (1-click renewal), `F3` (quick day pass), `F4` (settle dues), and keystroke suppression when active dialog/modal is open.
-10. **T4: 7–10 PM Peak Rush Simulation**: Execution of 50+ rapid interleaved actions simulating 4 reception desks handling card swipes, manual searches, debt settlements, and cash session reconciliation under concurrency with zero ledger drift, zero phantom session consumption, and complete audit coverage.
-
----
-
-## 5. Typecheck & Build Status
-
-- **Client Typecheck (`npm run typecheck`)**: PASSED (0 errors).
-- **Server Typecheck (`npm run typecheck:server`)**: PASSED (0 errors).
-- **New Test Suite (`tests/e2e-reception-peak-hours.test.ts`)**: 61/61 PASSED (100%).
-
----
-
-## 6. Escalations for Existing Test Suites
-
-The implementation of Reception Peak-Hours enhancements (specifically R2 Duplicate Sentinel and R3 Frozen Modal) introduced expected behavioral changes that affect two older tests in legacy test files:
-1. `tests/packages.test.ts` (2 tests): Performed back-to-back synchronous `recordCheckIn` calls in the same millisecond without delay. Under R2 duplicate sentinel, the second call now correctly returns `{ kind: 'duplicate' }` rather than double-checking-in. These tests should be updated to account for the duplicate sentinel or pass distinct timestamps.
-2. `tests/e2e-subsystems-modernization.test.ts` (Test C3.4): Tested old behavior where swiping a frozen card silently auto-unfroze the subscription. Under R3, swiping a frozen card now returns `{ kind: 'denied', reason: 'FROZEN' }` to prompt the receptionist with an unfreeze confirmation modal. This test assertion should be updated to verify the prompt and subsequent explicit unfreeze.
+### For Final Full Verification:
+```bash
+npx vitest run tests/e2e-audit-remediation.test.ts
+```
+*Expected after all milestones complete: 80 passed, 0 failed.*

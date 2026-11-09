@@ -45,7 +45,7 @@ function permissionCount() {
   const src = read("src/core/permissions.ts");
   const m = src.match(/export const PERMS = \[([\s\S]*?)\] as const;/);
   if (!m) throw new Error("PERMS array not found in permissions.ts");
-  return m[1].split("\n").filter((l) => /^\s*"[a-z]+\.[a-z_]+"\s*,\s*$/.test(l)).length;
+  return m[1].split("\n").filter((l) => /^\s*"[a-z_]+\.[a-z_]+"\s*,\s*$/.test(l)).length;
 }
 
 function auditActionCount() {

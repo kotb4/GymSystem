@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { postRaw } from "@/api/client";
+import { describeError } from "@/utils/app-error";
 
 interface ImportReport {
   after?: Record<string, number>;
@@ -57,7 +58,10 @@ export function SetupPage() {
     try {
       const mod = await import("@/legacy/idb-export");
       const bytes = await mod.loadLegacyBrowserDbBytes();
-      if (!bytes) throw new Error("no legacy data");
+      if (!bytes) {
+        setError(t("setup.legacyNotFound"));
+        return;
+      }
       const report = await postRaw<ImportReport>("/api/system/import-legacy", bytes);
       setLegacyDone(true);
       toast(
@@ -65,7 +69,7 @@ export function SetupPage() {
         `${t("setup.legacyDone")} (${report.after?.members ?? 0} ${t("members.count", { count: "" }).replace("{count} ", "")})`.trim(),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unexpected"));
+      setError(describeError(err, t));
     } finally {
       setLegacyBusy(false);
     }
@@ -74,8 +78,20 @@ export function SetupPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!gymName.trim() || !ownerFullName.trim() || !username.trim() || !password) {
+    if (!gymName.trim()) {
+      setError(t("errors.gymNameRequired"));
+      return;
+    }
+    if (!ownerFullName.trim()) {
       setError(t("errors.fullNameRequired"));
+      return;
+    }
+    if (!username.trim()) {
+      setError(t("auth.errUsername"));
+      return;
+    }
+    if (!password) {
+      setError(t("auth.errPassword"));
       return;
     }
     if (!ownerPhone.trim()) {

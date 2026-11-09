@@ -1,7 +1,8 @@
 import { toAppError, AppError, errForbidden, errLicenseLocked } from "../../src/core/errors";
 import type { ServiceActor } from "../../src/core/permissions";
 import { getDbContext, logLine } from "../context";
-import { rpcBlockReason, refreshLicenseClock } from "../license/session";
+import { rpcBlockReason, refreshLicenseClock, READONLY_ALLOWLIST } from "../license/session";
+import { readSetting, SETTING_KEYS } from "../../src/core/services/settings.service";
 import type { Exposed } from "./helpers";
 
 import { members } from "./members.rpc";
@@ -161,6 +162,28 @@ function serializeError(error: unknown): { status: number; error: SerializedErro
       },
     };
   }
+  if (
+    error instanceof TypeError ||
+    error instanceof RangeError ||
+    (error instanceof Error &&
+      (error.message.includes("Cannot bind") ||
+        error.message.includes("parameter") ||
+        error.message.includes("ERR_INVALID_ARG") ||
+        error.message.includes("Expected ") ||
+        error.message.includes("is not iterable") ||
+        error.message.includes("Cannot read properties of undefined") ||
+        error.message.includes("Cannot read properties of null")))
+  ) {
+    return {
+      status: 400,
+      error: {
+        name: "AppError",
+        code: "VALIDATION",
+        messageKey: "errors.invalidInput",
+        params: {},
+      },
+    };
+  }
   logLine(
     `rpc internal error: ${error instanceof Error ? (error.stack ?? String(error)) : String(error)}`,
   );
@@ -168,6 +191,38 @@ function serializeError(error: unknown): { status: number; error: SerializedErro
     status: 500,
     error: { name: "AppError", code: "INTERNAL", messageKey: "errors.unexpected", params: {} },
   };
+}
+
+export function isReadOnlyAllowed(serviceName: string, fnName: string): boolean {
+  if (serviceName === "auth") {
+    return fnName === "needsSetup";
+  }
+  if (serviceName === "license") {
+    return fnName === "status";
+  }
+  if (
+    serviceName === "dev" &&
+    (fnName === "setSystemReadOnly" || fnName === "getSystemInfo" || fnName === "getOverrideDate")
+  ) {
+    return true;
+  }
+  if (serviceName !== "license" && READONLY_ALLOWLIST.has(`${serviceName}.${fnName}`)) return true;
+  const lower = fnName.toLowerCase();
+  if (
+    lower.startsWith("get") ||
+    lower.startsWith("list") ||
+    lower.startsWith("search") ||
+    lower.startsWith("find") ||
+    lower.startsWith("count") ||
+    lower.startsWith("stats") ||
+    lower.startsWith("is") ||
+    lower.startsWith("has") ||
+    lower.startsWith("preview") ||
+    lower.startsWith("export")
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export async function invokeRpc(
@@ -179,6 +234,11 @@ export async function invokeRpc(
   const { db } = getDbContext();
   try {
     refreshLicenseClock();
+    if (readSetting(db, SETTING_KEYS.systemReadOnly) === "1") {
+      if (!isReadOnlyAllowed(serviceName, fnName)) {
+        throw new AppError("LOCKED", "errors.systemReadOnly");
+      }
+    }
     if (!Object.hasOwn(REGISTRY, serviceName)) throw errForbidden();
     const service = REGISTRY[serviceName];
     if (!service || !Object.hasOwn(service, fnName)) throw errForbidden();

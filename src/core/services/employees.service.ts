@@ -30,10 +30,6 @@ export async function purgeEmployee(
     const salaryIds = db
       .all<{ id: string }>("SELECT id FROM salaries WHERE employee_id = ?", [employeeId])
       .map((s) => s.id);
-    if (salaryIds.length > 0) {
-      const placeholders = salaryIds.map(() => "?").join(",");
-      db.run(`DELETE FROM financial_ledger WHERE ref_table = 'salaries' AND ref_id IN (${placeholders})`, salaryIds);
-    }
     db.run("DELETE FROM salaries WHERE employee_id = ?", [employeeId]);
     db.run("DELETE FROM employees WHERE id = ?", [employeeId]);
     recordAudit(db, actor, "EMPLOYEE_PURGED", "employee", employeeId, {

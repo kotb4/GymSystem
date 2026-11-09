@@ -46,6 +46,14 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,13 +75,20 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
     setCameraOpen(false);
     setPhotoPreview(member?.photoFileId ? api.files.url(member.photoFileId) : null);
     setError(null);
+    setNameError(false);
   }, [open, member]);
 
   const onSubmit = async (e?: FormEvent, sendWelcome = false) => {
     if (e) e.preventDefault();
     if (!actor) return;
+    if (!fullName.trim()) {
+      setNameError(true);
+      setError(t("errors.fullNameRequired"));
+      return;
+    }
     setSubmitting(true);
     setError(null);
+    setNameError(false);
     try {
       const input = {
         fullName,
@@ -280,7 +295,11 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
             label={t("members.formName")}
             placeholder={t("members.formNamePh")}
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              if (nameError && e.target.value.trim()) setNameError(false);
+            }}
+            error={nameError ? t("errors.fullNameRequired") : undefined}
             disabled={submitting}
             autoFocus
           />
@@ -390,7 +409,7 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
           </p>
         </div>
         {error && (
-          <p role="alert" className="rounded-xl border border-red/30 bg-red/10 px-3.5 py-2.5 text-[13px] font-semibold text-red">
+          <p ref={errorRef} role="alert" className="rounded-xl border border-red/30 bg-red/10 px-3.5 py-2.5 text-[13px] font-semibold text-red">
             {error}
           </p>
         )}

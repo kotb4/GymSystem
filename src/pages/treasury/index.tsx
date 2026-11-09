@@ -82,7 +82,7 @@ export function TreasuryPage() {
             className="border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 font-bold gap-2 cursor-pointer h-10 shadow-md shadow-amber-500/10"
           >
             <LockKeyhole className="size-4 text-amber-400" />
-            <span>⚡ تقفيل الوردية (Z-Report)</span>
+            <span>تقفيل الوردية (Z-Report)</span>
           </Button>
         )}
       </section>
@@ -499,12 +499,12 @@ function TreasuryLedgerPanel({ selectedMethod, onSelectMethod }: TreasuryLedgerP
               onChange={(e) => handleMethodChange(e.target.value)}
               options={[
                 { value: "all", label: "جميع وسائل الدفع" },
-                { value: "cash", label: "💵 كاش / نقدي" },
-                { value: "instapay", label: "⚡ انستاباي (InstaPay)" },
-                { value: "wallet", label: "📱 محفظة إلكترونية" },
-                { value: "bank_card", label: "💳 فيزا / كارت بنكي" },
-                { value: "transfer", label: "🏛️ تحويل بنكي" },
-                { value: "other", label: "🏷️ أخرى" },
+                { value: "cash", label: "كاش / نقدي" },
+                { value: "instapay", label: "انستاباي (InstaPay)" },
+                { value: "wallet", label: "محفظة إلكترونية" },
+                { value: "bank_card", label: "فيزا / كارت بنكي" },
+                { value: "transfer", label: "تحويل بنكي" },
+                { value: "other", label: "أخرى" },
               ]}
             />
             <Select
@@ -577,11 +577,11 @@ function TreasuryLedgerPanel({ selectedMethod, onSelectMethod }: TreasuryLedgerP
             <span className="text-[11px] font-bold text-subtle">طريقة الدفع:</span>
             {[
               { value: "all", label: "الكل" },
-              { value: "cash", label: "💵 كاش" },
-              { value: "instapay", label: "⚡ انستاباي" },
-              { value: "wallet", label: "📱 محفظة" },
-              { value: "bank_card", label: "💳 فيزا" },
-              { value: "transfer", label: "🏛️ تحويل" },
+              { value: "cash", label: "كاش" },
+              { value: "instapay", label: "انستاباي" },
+              { value: "wallet", label: "محفظة" },
+              { value: "bank_card", label: "فيزا" },
+              { value: "transfer", label: "تحويل" },
             ].map((pill) => (
               <button
                 key={pill.value}

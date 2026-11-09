@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useT } from "@/i18n";
 import { routeTitleKey } from "@/routes/nav-routes";
 import { useAuth } from "@/contexts/auth-context";
@@ -66,7 +66,15 @@ export function AppLayout() {
         <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
           <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 sm:py-6 space-y-4">
             <div key={location.pathname} className="animate-fade-up">
-              <Outlet />
+              <Suspense
+                fallback={
+                  <div className="grid min-h-[350px] place-items-center">
+                    <span aria-hidden className="size-6 animate-spin rounded-full border-2 border-line-strong border-t-neon" />
+                  </div>
+                }
+              >
+                <Outlet />
+              </Suspense>
             </div>
           </div>
         </main>

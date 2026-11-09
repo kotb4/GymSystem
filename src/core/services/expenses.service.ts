@@ -82,7 +82,15 @@ function validateExpenseInput(db: Db, input: CreateExpenseInput): { dateKey: str
     throw errValidation("errors.finance.expenseAmountRequired");
   }
 
-  let resolvedCategoryId = input.categoryId;
+  if (!input.categoryId || typeof input.categoryId !== "string" || !input.categoryId.trim()) {
+    throw errNotFound("errors.finance.categoryNotFound");
+  }
+
+  if (!input.methodCode || typeof input.methodCode !== "string" || !input.methodCode.trim()) {
+    throw errNotFound("errors.finance.methodNotFound");
+  }
+
+  let resolvedCategoryId = input.categoryId.trim();
   let category = db.first<{ id: string; is_active: number }>(
     "SELECT id, is_active FROM expense_categories WHERE id = ?",
     [resolvedCategoryId],
@@ -410,9 +418,10 @@ export function listCategories(db: Db, includeInactive = true): ExpenseCategory[
   }));
 }
 
-export function createCategory(db: Db, actor: ServiceActor, nameAr: string): ExpenseCategory {
+export function createCategory(db: Db, actor: ServiceActor, input: string | { nameAr: string }): ExpenseCategory {
   requirePermission(actor, "expenses.edit");
-  const trimmed = nameAr.trim();
+  const raw = typeof input === "object" && input !== null ? input.nameAr : input;
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
   if (trimmed.length < 2) throw errValidation("errors.finance.categoryNameRequired");
   const existing = db.first<{ id: string }>(
     "SELECT id FROM expense_categories WHERE name_ar = ?",

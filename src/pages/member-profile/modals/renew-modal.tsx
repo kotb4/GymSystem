@@ -55,17 +55,28 @@ export function RenewModal({ sub, member, open, onClose, onDone }: RenewModalPro
       .catch((err) => console.error("Failed to load payment methods:", err));
   }, [open, sub.price]);
 
-  const baseMinor = toMinor(priceMajor.trim() === "" ? "0" : priceMajor);
+  const rawBaseMinor = toMinor(priceMajor.trim() === "" ? "0" : priceMajor);
+  const baseMinor = Math.max(0, rawBaseMinor);
   const paidNowMinor =
     payMode === "full"
       ? baseMinor
       : payMode === "partial"
-        ? toMinor(paidMajor.trim() === "" ? "0" : paidMajor)
+        ? Math.max(0, toMinor(paidMajor.trim() === "" ? "0" : paidMajor))
         : 0;
   const remainingMinor = Math.max(0, baseMinor - paidNowMinor);
 
   const onSubmit = async (sendWhatsApp = false) => {
     if (!actor) return;
+    const trimmedPrice = priceMajor.trim();
+    if (trimmedPrice === "") {
+      setError(t("errors.planPriceInvalid"));
+      return;
+    }
+    const numPrice = Number(trimmedPrice);
+    if (!Number.isFinite(numPrice) || numPrice < 0) {
+      setError(t("errors.planPriceInvalid"));
+      return;
+    }
     if (payMode === "partial" && paidNowMinor > baseMinor) {
       setError(t("errors.finance.overpay"));
       return;
@@ -73,10 +84,10 @@ export function RenewModal({ sub, member, open, onClose, onDone }: RenewModalPro
     setSubmitting(true);
     setError(null);
     try {
-      const numPrice = Number(priceMajor);
-      const hasPrice = priceMajor.trim() !== "" && Number.isFinite(numPrice) && numPrice >= 0;
+
+
       const result = await api.subscriptions.renew(sub.id, {
-        price: canEditPrice && hasPrice ? numPrice : undefined,
+        price: canEditPrice ? numPrice : undefined,
         notes: notes || null,
       });
       if (canCreatePayment && payMode !== "later" && paidNowMinor > 0 && baseMinor > 0) {

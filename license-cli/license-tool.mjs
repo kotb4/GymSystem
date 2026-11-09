@@ -58,18 +58,22 @@ function machineGuidHere(platform) {
 
 function computeHwIdHere() {
   const platform = os.platform();
-  const identifiers = [];
-  identifiers.push(machineGuidHere(platform));
-  identifiers.push(platform);
-  identifiers.push(os.arch());
-  const macs = [];
-  const nets = os.networkInterfaces();
-  for (const key of Object.keys(nets)) {
-    for (const n of nets[key] ?? []) {
-      if (!n.internal && n.mac && n.mac !== "00:00:00:00:00:00") macs.push(n.mac);
+  const mg = machineGuidHere(platform);
+  let identifiers;
+  if (mg) {
+    // Windows: MachineGuid only — exact match with server/license/hwid.ts
+    identifiers = [mg, platform, os.arch()];
+  } else {
+    // Non-Windows fallback: unique MACs + platform + arch
+    const macs = [];
+    const nets = os.networkInterfaces();
+    for (const key of Object.keys(nets)) {
+      for (const n of nets[key] ?? []) {
+        if (!n.internal && n.mac && n.mac !== "00:00:00:00:00:00") macs.push(n.mac);
+      }
     }
+    identifiers = [platform, os.arch(), ...macs.sort()];
   }
-  identifiers.push(...macs.sort());
   const canonical = JSON.stringify(identifiers.filter(Boolean));
   const digest = crypto.createHash("sha256").update(canonical).digest("hex").toUpperCase();
   const hex = digest.padEnd(16, "0").slice(0, 16);

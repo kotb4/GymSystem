@@ -5,7 +5,8 @@ import type { ServiceActor } from "@/core/permissions";
 import { requireAnyPermission } from "@/core/permissions";
 import { errNotFound, errForbidden } from "@/core/errors";
 import { getLiveOccupancy } from "@/core/services/dashboard.service";
-import { readSetting, SETTING_KEYS } from "@/core/services/settings.service";
+import { readSetting, writeSettingInternal, SETTING_KEYS } from "@/core/services/settings.service";
+import { assertDepartmentAccess } from "./department";
 import { todayKey } from "@/core/dates";
 
 export interface MemberPortalProfile {
@@ -55,15 +56,15 @@ export interface MemberPortalProfile {
   };
 }
 
-const PORTAL_SECRET_FALLBACK = "gymgate_member_portal_token_secret_2026";
-export const PORTAL_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days validity
+export const PORTAL_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days validity
 
 function getPortalSecret(db: Db): string {
-  const dedicated = readSetting(db, "portal_token_secret");
-  if (dedicated && dedicated.trim()) return dedicated.trim();
-  const syncSecret = readSetting(db, "sync_secret");
-  if (syncSecret && syncSecret.trim()) return syncSecret.trim();
-  return PORTAL_SECRET_FALLBACK;
+  let dedicated = readSetting(db, SETTING_KEYS.memberPortalSecret);
+  if (!dedicated || !dedicated.trim()) {
+    dedicated = crypto.randomBytes(32).toString("hex");
+    writeSettingInternal(db, SETTING_KEYS.memberPortalSecret, dedicated);
+  }
+  return dedicated.trim();
 }
 
 export function createPortalToken(db: Db, memberId: string, memberCode: string): string {
@@ -75,6 +76,7 @@ export function createPortalToken(db: Db, memberId: string, memberCode: string):
 }
 
 export function verifyPortalToken(db: Db, token: string): { memberId: string; memberCode: string } {
+  if (typeof token !== "string" || !token.trim()) throw errForbidden("errors.portalInvalidToken");
   const parts = token.trim().split(".");
   if (parts.length !== 4) throw errForbidden("errors.portalInvalidToken");
   const [memberId, memberCode, timestamp, sig] = parts;
@@ -93,6 +95,15 @@ export function verifyPortalToken(db: Db, token: string): { memberId: string; me
   if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
     throw errForbidden("errors.portalInvalidToken");
   }
+
+  const member = db.first<{ id: string; status: string; deleted_at: string | null }>(
+    "SELECT id, status, deleted_at FROM members WHERE id = ?",
+    [memberId],
+  );
+  if (!member || member.deleted_at != null || member.status !== "active") {
+    throw errForbidden("errors.portalInvalidToken");
+  }
+
   return { memberId, memberCode };
 }
 
@@ -133,11 +144,12 @@ export function getMemberPortalUrl(
   tunnelUrl?: string;
 } {
   requireAnyPermission(actor, ["members.view", "members.create", "cards.send", "messages.send"]);
-  const member = db.first<{ id: string; member_code: string; full_name: string }>(
-    "SELECT id, member_code, full_name FROM members WHERE id = ? AND deleted_at IS NULL",
+  const member = db.first<{ id: string; member_code: string; full_name: string; department: string | null }>(
+    "SELECT id, member_code, full_name, department FROM members WHERE id = ? AND deleted_at IS NULL",
     [memberId],
   );
   if (!member) throw errNotFound("errors.memberNotFound");
+  assertDepartmentAccess(actor, member.department);
 
   const token = createPortalToken(db, member.id, member.member_code);
   const tokenParam = `token=${encodeURIComponent(token)}&code=${encodeURIComponent(member.member_code)}`;
@@ -208,7 +220,7 @@ export function getMemberPortalProfile(
     [memberId],
   );
 
-  if (!member) throw errNotFound("errors.memberNotFound");
+  if (!member || member.status !== "active") throw errForbidden("errors.portalInvalidToken");
 
   // Active subscription
   const today = todayKey();
