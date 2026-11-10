@@ -71,4 +71,5 @@ export function setRolePermissions(
     }
     recordAudit(db, actor, "SETTINGS_UPDATED", "role", roleId, { count: perms.length });
   });
+  loadPermissionsCache(db);
 }

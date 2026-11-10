@@ -27,6 +27,7 @@ import { MembershipTab } from "./tabs/membership-tab";
 import { PaymentsTab } from "./tabs/payments-tab";
 import { AttendanceTab } from "./tabs/attendance-tab";
 import { PtClassesTab } from "./tabs/pt-classes-tab";
+import { InbodyTab } from "./tabs/inbody-tab";
 import { NotesTab } from "./tabs/notes-tab";
 import { ActivityTab } from "./tabs/activity-tab";
 import { ReferralsTab } from "./tabs/referrals-tab";
@@ -53,6 +54,7 @@ const ALL_TABS: TabDef[] = [
   { key: "payments", labelKey: "members.tabPayments", perm: "payments.view", featureFlag: "featureTreasuryEnabled" },
   { key: "attendance", labelKey: "members.tabAttendance", perm: "checkin.view_history", featureFlag: "featureAttendanceEnabled" },
   { key: "pt-classes", labelKey: "members.tabPtClasses", anyPerm: ["members.view", "classes.view"], featureFlag: "featureClassesEnabled" },
+  { key: "inbody", labelKey: "members.tabInbody", perm: "assessments.view" },
   { key: "notes", labelKey: "members.tabNotes", perm: "members.edit" },
   { key: "activity", labelKey: "members.tabActivity", perm: "audit.view" },
   { key: "referrals", labelKey: "referral.tabReferrals", perm: "referrals.view", featureFlag: "featureReferralsEnabled" },
@@ -245,6 +247,7 @@ export function MemberProfilePage() {
       {tab === "payments" && <PaymentsTab ctx={ctx} />}
       {tab === "attendance" && <AttendanceTab ctx={ctx} />}
       {tab === "pt-classes" && <PtClassesTab ctx={ctx} />}
+      {tab === "inbody" && <InbodyTab ctx={ctx} />}
       {tab === "notes" && <NotesTab ctx={ctx} />}
       {tab === "activity" && <ActivityTab ctx={ctx} />}
       {tab === "referrals" && <ReferralsTab ctx={ctx} />}

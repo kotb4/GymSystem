@@ -31,7 +31,7 @@
   /* Typography Hierarchy */
   --color-ink: #ffffff;
   --color-subtle: #94a3b8;
-  --color-faint: #64748b;
+  --color-faint: #8b9cb3;
 
   /* Elevation & Cobalt Glow Shadows */
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.65), 0 12px 28px -12px rgba(0, 0, 0, 0.85);

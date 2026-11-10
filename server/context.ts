@@ -145,7 +145,6 @@ export function openDatabase(): AppContext {
     logLine(`backfill: receipt numbers backfill failed: ${String(error)}`);
   }
   loadPermissionsCache(db);
-  db.onDirty(() => loadPermissionsCache(db));
 
   try {
     if (!readSetting(db, SETTING_KEYS.memberPortalSecret)) {

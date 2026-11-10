@@ -1,7 +1,9 @@
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
+import fs from "node:fs";
 import { execSync } from "node:child_process";
+import { resolveAppDirs } from "./config";
 
 /**
  * Checks if a TCP port is currently accepting connections on the given host.
@@ -48,12 +50,27 @@ export async function waitForPortFree(
  */
 export function requestGracefulShutdown(port: number, timeoutMs = 800): Promise<boolean> {
   return new Promise((resolve) => {
+    let token = "";
+    try {
+      const { root } = resolveAppDirs();
+      const controlFile = path.join(root, "server.control");
+      if (fs.existsSync(controlFile)) {
+        token = fs.readFileSync(controlFile, "utf8").trim();
+      }
+    } catch {}
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers["x-control-token"] = token;
+    }
+
     const req = http.request(
       {
         hostname: "127.0.0.1",
         port,
         path: "/api/system/shutdown",
         method: "POST",
+        headers,
         timeout: timeoutMs,
       },
       (res) => {

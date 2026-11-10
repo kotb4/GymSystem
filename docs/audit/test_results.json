@@ -1,0 +1,236 @@
+{
+  "executedAt": "2026-11-09T13:18:58.573Z",
+  "totalTests": 15,
+  "passed": 13,
+  "failed": 2,
+  "results": [
+    {
+      "testId": "AUTH-001",
+      "category": "Authentication",
+      "scenario": "Owner Login via API",
+      "steps": "POST /api/auth/login with owner credentials",
+      "expected": "HTTP 200, ok=true, role=owner, set-cookie issued",
+      "actual": "User: مالك تجريبي, Role: owner",
+      "status": "PASS",
+      "evidence": "Status: 200"
+    },
+    {
+      "testId": "WF3-001",
+      "category": "Workflow 3: POS Store",
+      "scenario": "Cash Sale with Stock Deduction",
+      "steps": "Sell 2 units of protein shake for cash",
+      "expected": "Sale recorded, stock decremented by 2 atomically",
+      "actual": "Sale ID: 362de9f7-fa0a-424e-9036-355acb33da2d, Old stock: 11, New stock: 9",
+      "status": "PASS",
+      "evidence": "{\"id\":\"362de9f7-fa0a-424e-9036-355acb33da2d\",\"saleNo\":\"B1-U1-POS-2026-000007\",\"itemsTotalMinor\":7000,\"discountMinor\":0,\"totalMinor\":7000,\"costTotalMinor\":4000,\"grossProfitMinor\":3000,\"methodCode\":\"cash\",\"memberId\":null,\"memberName\":null,\"isCredit\":false,\"debtStatus\":null,\"debtRemainingMinor\":0,\"status\":\"completed\",\"soldAt\":\"2026-11-09 15:18:57\",\"items\":[{\"id\":\"bef6ef76-6e8c-4994-82f9-f3d350c1f4e4\",\"productId\":\"ea4a3255-6dc5-4741-b89c-26909fc60f23\",\"productName\":\"TEST-PROD-001 بار بروتين شوكولاتة\",\"productSku\":null,\"qty\":2,\"returnedQty\":0,\"unitPriceMinor\":3500,\"lineTotalMinor\":7000}],\"branchId\":\"main\",\"returnedTotalMinor\":0,\"returnStatus\":\"none\"}"
+    },
+    {
+      "testId": "WF4-001",
+      "category": "Workflow 4: Classes",
+      "scenario": "Class Session Capacity Enforcement",
+      "steps": "Session capacity = 2. Attempt 3 bookings.",
+      "expected": "First 2 succeed, 3rd is rejected due to capacity limit",
+      "actual": "Book1: false, Book2: false, Book3 ok: false, Error: CONFLICT",
+      "status": "PASS",
+      "evidence": "{\"book3Error\":{\"name\":\"AppError\",\"code\":\"CONFLICT\",\"messageKey\":\"errors.bookingDuplicate\",\"params\":{}}}"
+    },
+    {
+      "testId": "WF5-001",
+      "category": "Workflow 5: Treasury & Expenses",
+      "scenario": "Expense Creation, File Upload & Cash Drawer Discrepancy Close",
+      "steps": "1. Open cash session. 2. Upload file attachment. 3. Create expense. 4. Close drawer with discrepancy.",
+      "expected": "File uploaded to files registry, expense recorded, drawer closed with discrepancy permanently stored",
+      "actual": "File ID: 55917504-a31e-47fd-ae84-581dd7419831, Expense ID: 47a1174e-39c2-4bf3-b210-6d85993af4db, Discrepancy: -4000, Status: closed",
+      "status": "PASS",
+      "evidence": "{\"fileId\":\"55917504-a31e-47fd-ae84-581dd7419831\",\"expense\":{\"id\":\"47a1174e-39c2-4bf3-b210-6d85993af4db\",\"category_id\":\"cat-equipment\",\"amount_minor\":5000,\"method_code\":\"cash\",\"description\":\"فاتورة مياه شهرية مع مرفق\",\"expense_date\":\"2026-11-09\",\"reference_no\":null,\"status\":\"active\",\"void_reason\":null,\"voided_by\":null,\"voided_at\":null,\"created_by\":\"f389f148-2cd2-44cc-bfd8-2bc96121c55f\",\"updated_by\":null,\"created_at\":\"2026-11-09 15:18:57\",\"updated_at\":\"2026-11-09 15:18:57\",\"branch_id\":\"main\",\"category_name\":\"أجهزة ومعدات\",\"method_label\":\"نقدي\",\"creator_name\":\"مالك تجريبي\",\"categoryId\":\"cat-equipment\",\"categoryNameAr\":\"أجهزة ومعدات\",\"amountMinor\":5000,\"methodCode\":\"cash\",\"methodLabel\":\"نقدي\",\"expenseDate\":\"2026-11-09\",\"referenceNo\":null,\"createdBy\":\"f389f148-2cd2-44cc-bfd8-2bc96121c55f\",\"createdByName\":\"مالك تجريبي\",\"branchId\":\"main\",\"createdAt\":\"2026-11-09 15:18:57\"},\"closedSession\":{\"id\":\"a99339aa-5d2a-4009-b3da-b4d5058e4b1f\",\"openedById\":\"f389f148-2cd2-44cc-bfd8-2bc96121c55f\",\"openedByName\":\"مالك تجريبي\",\"openedAt\":\"2026-11-09 15:18:57\",\"openingBalanceMinor\":20000,\"closedById\":\"f389f148-2cd2-44cc-bfd8-2bc96121c55f\",\"closedByName\":\"مالك تجريبي\",\"closedAt\":\"2026-11-09 15:18:57\",\"expectedClosingMinor\":22000,\"countedClosingMinor\":18000,\"differenceMinor\":-4000,\"closeNote\":\"فرق عد نقدي تجريبي\",\"status\":\"closed\",\"box\":\"gym\",\"closingNo\":\"B1-U1-CS-2026-000005\",\"previousSessionId\":\"2c14a340-821a-4ae6-9d0e-191877574f6a\",\"previousClosingMinor\":18000,\"interShiftGapMinor\":2000,\"gapReason\":null,\"gapExpenseId\":null}}"
+    },
+    {
+      "testId": "WF6-001",
+      "category": "Workflow 6: Payroll",
+      "scenario": "Salary Recording, Payment & Financial Ledger Synchronization",
+      "steps": "Record monthly salary of 6000 EGP, pay through treasury",
+      "expected": "Salary marked paid, expense created, financial ledger entry logged with direction -1 (outflow)",
+      "actual": "Salary ID: ab53e186-e372-4cd0-badd-1289088fee21, Paid Status: undefined, Ledger Amount: undefined, Direction: undefined",
+      "status": "FAIL",
+      "evidence": "{}"
+    },
+    {
+      "testId": "WF7-001",
+      "category": "Workflow 7: Backups",
+      "scenario": "Backup Snapshot Creation & Secure Download",
+      "steps": "1. POST /api/backups/create. 2. GET /api/backups/download?file=...",
+      "expected": "Backup snapshot created, verified, downloadable with byteLength > 10KB",
+      "actual": "File: gympro-backup-20261109-151858283.gymbak, Size: 1696581 bytes, HTTP Status: 200",
+      "status": "PASS",
+      "evidence": "{\"snapData\":{\"ok\":true,\"result\":{\"fileName\":\"gympro-backup-20261109-151858283.gymbak\",\"sizeBytes\":1696581,\"formatVersion\":2,\"encrypted\":true,\"cipher\":\"aes-256-gcm\",\"fileAssetsIncluded\":true,\"fileAssetsExpected\":5,\"fileAssetsCount\":5,\"fileAssetsMissing\":0,\"databaseIntegrity\":\"ok\",\"fullyVerified\":true}},\"byteLength\":1696581}"
+    },
+    {
+      "testId": "EDGE-001",
+      "category": "Boundary & Validation",
+      "scenario": "Zero Amount Payment Rejection",
+      "steps": "Attempt payment with baseAmountMinor = 0",
+      "expected": "Rejected with validation error (must be > 0)",
+      "actual": "ok: false, code: VALIDATION",
+      "status": "PASS",
+      "evidence": "{\"name\":\"AppError\",\"code\":\"VALIDATION\",\"messageKey\":\"errors.finance.zeroPayment\",\"params\":{}}"
+    },
+    {
+      "testId": "EDGE-002",
+      "category": "Boundary & Validation",
+      "scenario": "Negative Amount Payment Rejection",
+      "steps": "Attempt payment with baseAmountMinor = -5000",
+      "expected": "Rejected with validation error",
+      "actual": "ok: false, code: VALIDATION",
+      "status": "PASS",
+      "evidence": "{\"name\":\"AppError\",\"code\":\"VALIDATION\",\"messageKey\":\"errors.finance.invalidAmount\",\"params\":{}}"
+    },
+    {
+      "testId": "EDGE-003",
+      "category": "Stress & Injection",
+      "scenario": "SQL Wildcard Spam Sanitization",
+      "steps": "Search members with query '%%%%%_____%%%%%_______%%%%%'",
+      "expected": "Sanitized safely without SQL syntax error or SQLite crash",
+      "actual": "ok: true, total returned: 4",
+      "status": "PASS",
+      "evidence": "{\"total\":4}"
+    },
+    {
+      "testId": "EDGE-004",
+      "category": "Stress & Injection",
+      "scenario": "SQL Injection & XSS Payload Search Resilience",
+      "steps": "Search members with SQL injection & XSS string",
+      "expected": "Queries parameterized correctly, 0 injection, returns clean list without crash",
+      "actual": "ok: true, total: 4",
+      "status": "PASS",
+      "evidence": "{\"total\":4}"
+    },
+    {
+      "testId": "EDGE-005",
+      "category": "Boundary & Validation",
+      "scenario": "Extreme Length Input (10,000 characters) Handling",
+      "steps": "Search members with 10,000 character string",
+      "expected": "Rejected cleanly with HTTP 400 validation error without server crash",
+      "actual": "ok: true, error: undefined",
+      "status": "FAIL"
+    },
+    {
+      "testId": "SEC-001",
+      "category": "Permission Gating",
+      "scenario": "Receptionist Attempting System Backup Creation",
+      "steps": "POST /api/backups/create with reception session cookie",
+      "expected": "HTTP 403 Forbidden (backup.create required)",
+      "actual": "HTTP Status: 403",
+      "status": "PASS",
+      "evidence": "Status: 403"
+    },
+    {
+      "testId": "SEC-002",
+      "category": "Permission Gating",
+      "scenario": "Receptionist Attempting Employee Salary Payout",
+      "steps": "RPC employees.paySalary with reception session cookie",
+      "expected": "HTTP 403 Forbidden (salaries.manage required)",
+      "actual": "ok: false, status: 403, error: FORBIDDEN",
+      "status": "PASS",
+      "evidence": "{\"name\":\"AppError\",\"code\":\"FORBIDDEN\",\"messageKey\":\"errors.forbidden\",\"params\":{}}"
+    },
+    {
+      "testId": "SEC-003",
+      "category": "Permission Gating",
+      "scenario": "Trainer Attempting Financial Period Report",
+      "steps": "RPC reports.getPeriodReport with trainer session cookie",
+      "expected": "HTTP 403 Forbidden (reports.view required)",
+      "actual": "ok: false, status: 403, error: FORBIDDEN",
+      "status": "PASS",
+      "evidence": "{\"name\":\"AppError\",\"code\":\"FORBIDDEN\",\"messageKey\":\"errors.forbidden\",\"params\":{}}"
+    },
+    {
+      "testId": "SEC-004",
+      "category": "Permission Gating",
+      "scenario": "Trainer Attempting Member Creation",
+      "steps": "RPC members.createMember with trainer session cookie",
+      "expected": "HTTP 403 Forbidden (members.create required)",
+      "actual": "ok: false, status: 403, error: FORBIDDEN",
+      "status": "PASS",
+      "evidence": "{\"name\":\"AppError\",\"code\":\"FORBIDDEN\",\"messageKey\":\"errors.forbidden\",\"params\":{}}"
+    }
+  ],
+  "databaseChanges": {
+    "testMembers": [
+      {
+        "id": "0a4a0fda-d5e9-48ac-910e-07d8db33f9b1",
+        "member_code": "B1-MEM-000001",
+        "full_name": "TEST-MEM-001 كابتن تامر",
+        "phone": "01099990001",
+        "created_at": "2026-11-09 14:48:11"
+      },
+      {
+        "id": "7c7dd5ee-7e02-4a90-b7fc-9256a567820b",
+        "member_code": "B1-MEM-000002",
+        "full_name": "TEST-MEM-002 كابتن حصص",
+        "phone": "01099990002",
+        "created_at": "2026-11-09 14:57:18"
+      },
+      {
+        "id": "d50fe2a0-9ff7-46a5-884c-0acaa204cb1a",
+        "member_code": "B1-MEM-000003",
+        "full_name": "TEST-MEM-003 عضو سعة",
+        "phone": "01099990003",
+        "created_at": "2026-11-09 14:57:20"
+      },
+      {
+        "id": "f711957e-7418-4564-8117-ca59b476c71c",
+        "member_code": "B1-MEM-000004",
+        "full_name": "TEST-MEM-004 عضو زائد",
+        "phone": "01099990004",
+        "created_at": "2026-11-09 14:57:20"
+      }
+    ],
+    "testPlans": [
+      {
+        "id": "118adb0f-79e4-457d-aac2-703e06984d8e",
+        "name": "TEST-PLAN-001 اشتراك شهري عام",
+        "price": 500,
+        "kind": "time",
+        "duration_days": 30
+      },
+      {
+        "id": "8a6ddf1e-8a0f-45e3-bc5a-7a3dd31eb82e",
+        "name": "TEST-PLAN-002 باقة 10 حصص",
+        "price": 400,
+        "kind": "sessions",
+        "duration_days": 30
+      }
+    ],
+    "testProducts": [
+      {
+        "id": "ea4a3255-6dc5-4741-b89c-26909fc60f23",
+        "name": "TEST-PROD-001 بار بروتين شوكولاتة",
+        "price_minor": 3500,
+        "cost_minor": 2000,
+        "stock_qty": 9
+      }
+    ],
+    "testEmployees": [
+      {
+        "id": "fba9b101-0856-419f-a1d6-f8aa6665ebd6",
+        "full_name": "TEST-EMP-001 كابتن مصطفى مدرب",
+        "role_title": "مدرب لياقة بدنية",
+        "salary_base_minor": null
+      }
+    ],
+    "testUsers": [
+      {
+        "id": "262adf00-408a-4eea-80b4-b79f8a1ab7e6",
+        "username": "recep_test",
+        "full_name": "موظفة استقبال تدقيق",
+        "role_id": "reception"
+      },
+      {
+        "id": "c2c76b7e-7047-445c-b961-a59ca92b3a82",
+        "username": "trainer_test",
+        "full_name": "مدرب تدقيق",
+        "role_id": "trainer"
+      }
+    ]
+  }
+}

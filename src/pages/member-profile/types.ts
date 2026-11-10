@@ -7,6 +7,7 @@ export type TabKey =
   | "payments"
   | "attendance"
   | "pt-classes"
+  | "inbody"
   | "notes"
   | "activity"
   | "referrals"

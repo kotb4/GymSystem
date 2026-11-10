@@ -563,12 +563,12 @@ export function PurchasesPage() {
                 />
 
                 <div className="relative w-56">
-                  <Search className="size-4 absolute right-2.5 top-2.5 text-muted pointer-events-none" />
+                  <Search className="size-4 absolute start-2.5 top-2.5 text-muted pointer-events-none" />
                   <Input
                     value={invoiceSearch}
                     onChange={(e) => setInvoiceSearch(e.target.value)}
                     placeholder="بحث برقم الفاتورة أو المورد..."
-                    className="pr-8 text-xs"
+                    className="ps-8 text-xs"
                   />
                 </div>
               </div>
@@ -598,12 +598,12 @@ export function PurchasesPage() {
             description={`إجمالي ${suppliers.length} مورد مسجل`}
             action={
               <div className="relative w-56">
-                <Search className="size-4 absolute right-2.5 top-2.5 text-muted pointer-events-none" />
+                <Search className="size-4 absolute start-2.5 top-2.5 text-muted pointer-events-none" />
                 <Input
                   value={supplierSearch}
                   onChange={(e) => setSupplierSearch(e.target.value)}
                   placeholder="بحث باسم المورد أو الشركة..."
-                  className="pr-8 text-xs"
+                  className="ps-8 text-xs"
                 />
               </div>
             }

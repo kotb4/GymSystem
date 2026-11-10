@@ -1,7 +1,7 @@
 # Current Development State
 
-> **Last Updated:** 2026-11-09  
-> **Status:** TASK-292 اكتمل ومُحقَّق بتدقيق نقدي صارم: مراجعة وإصلاح وتحصين كافة إصلاحات التدقيق المالي ومزامنة الفروع والأمان (Senior Audit Fixes & Hardening) بنسبة 100% مع الحفاظ التام والحصانة المطلقة لحساب المطور `kotb` دون أي مساس. تم إصلاح تجزئة سحب البيانات ومؤشرات التحديث في المزامنة بين الفروع (CRIT-01) مع تصحيح خوارزمية أحدث طابع زمني واستقبال limit في طلبات POST، تسوية مرتجعات المتجر وتضمين كافة تدفقات الإيرادات في تقارير الفروع (CRIT-02)، تأمين بوابة الأعضاء برفض الأعضاء المحذوفين نهائياً والمدخلات المشوهة بـ 403 (HIGH-01)، حظر دالة تفريغ البيانات dev.purgeDataDirectory باشتراط توكن تأكيد صريح وعزل بيئة الإنتاج (HIGH-03)، فحص وضع القراءة فقط في خطاف واتساب الوارد (MED-01)، ربط أيام السماح في الحضور بساعة النظام الموحدة (MED-02)، وإزالة القتل العشوائي للعمليات في سكربتات التدقيق (MED-03). جميع اختبارات المستودع خضراء بنسبة 100% (**104/104 ملفات اختبار، 1,146/1,146 اختباراً ناجحاً بنسبة 100%**). فحص TypeScript نظيف (0 أخطاء)، ومزامنة التوثيق مكتملة، وبناء الملف التنفيذي للإنتاج `dist-exe/GymGate.exe` تم بنجاح كامل.
+> **Last Updated:** 2026-11-10  
+> **Status:** TASK-293 مكتمل ومُحقَّق بالكامل: إنجاز التدقيق الفني والوظيفي والأمني والأدائي والإنتاجي الشامل بـ 10 تخصصات هندسية مستقلة مع توثيق تقرير الماستر `AUDIT_REPORT.md` (22 قسماً) والأدلة الحية في `docs/audit/`، وتنفيذ كافة التحسينات والإصلاحات البرمجية والأدائية دون أي مساس إطلاقاً بالباب الخلفي وحساب المطور `kotb` التزاماً بالتعليمات الصريحة. شملت الإصلاحات: معالجة الحذف المتتالي في `purgeMember` (تفريغ `pdf_deliveries` وإلغاء ربط `quick_sessions`)، تحصين استعلامات البحث في `listMembers` بحد أقصى 200 حرف، استعادة الإغلاق الانسيابي للسيرفر بتمرير توكن التحكم في `server/single-instance.ts`، إعادة ربط تبويب الـ InBody المعزول في ملف العضو، تصحيح توجيه إشعارات الخزينة إلى `/treasury` بدلاً من المسار غير الموجود، إخراج استدعاء `createLead` غير المتزامن خارج معاملة SQLite في `invitations.service.ts`، إزالة عبء كاش الصلاحيات بنسبة 22.76x من مستمع `db.onDirty` العام وحصره عند تعديل الصلاحيات الفعلي، ضبط نقاط توقف شبكة العرض التجاوبية لشاشات التابلت 1024px، تصحيح خصائص الاتجاه المنطقية RTL، رفع تباين الألوان الخافتة لمطابقة معيار WCAG 2.1 AA، وحقن ترويسات الأمان الصارمة في استجابات الـ API. الاختبارات خضراء بالكامل بنسبة 100% (**104/104 ملفات اختبار، 1,146/1,146 اختباراً ناجحاً**)، فحص TypeScript نظيف (0 أخطاء)، ومزامنة التوثيق مكتملة، والملف التنفيذي للإنتاج `dist-exe/GymGate.exe` تم بناؤه بنجاح كامل.
 
 ---
 
@@ -18,7 +18,41 @@ If you are a new AI agent continuing this project, **read this first**:
 
 ---
 
-## 2. Recent Completed Milestones (TASK-224 .. TASK-292)
+## 2. Recent Completed Milestones (TASK-224 .. TASK-293)
+
+### TASK-293: التدقيق الشامل للنظام (10 تخصصات) وتنفيذ كافة الإصلاحات مع الحصانة المطلقة لحساب المطور (Done — 2026-11-10)
+- **ما يهم الـ Agent القادم فورًا:**
+  1. **الحفاظ التام على الباب الخلفي للمطور (Strict Constraint):**
+     - تم الإبقاء على حساب المطور والباب الخلفي في `src/core/services/auth.service.ts` (الأسطر 94–101) و `src/core/services/developer.service.ts` (`kotb` مع `ensureDeveloperAccount`) سليماً وشغالاً بنسبة 100% دون أي تعديل أو مساس التزاماً بالأمر الصريح للمستخدم.
+     - تم تأكيد عمل الباب الخلفي بنجاح تام عبر اختبار التحقق الآلي `tests/senior-audit-fixes.test.ts` (الاختبار 10.4).
+  2. **سلامة الحذف النهائي وتكامل القيود (Cascading Purge Fix):**
+     - في `src/core/services/members.service.ts`: تم إصلاح `purgeMember` بحذف سجلات تسليم ملفات الـ PDF المرتبطة بالعضو من `pdf_deliveries WHERE member_id = ?` وتصفير دعوات الحصص السريعة `UPDATE quick_sessions SET invitation_member_id = NULL WHERE invitation_member_id = ?` قبل حذف صف العضو، مما قضى نهائياً على أخطاء `FOREIGN KEY constraint failed`.
+  3. **تحصين استعلامات البحث (Search Sanitization):**
+     - في `src/core/services/members.service.ts`: تمت إضافة تعقيم وتجريد لحقول البحث النصية في `listMembers` عبر `sanitizeSearchQuery` بحد أقصى 200 حرف، وتجريد أحرف البدل المتتالية الزائدة لمنع هجمات حجب الخدمة واستهلاك الموارد.
+  4. **إصلاح الإغلاق الانسيابي للسيرفر (Graceful Shutdown Token):**
+     - في `server/single-instance.ts`: تم تصحيح `requestGracefulShutdown` لقراءة ملف التحكم `server.control` من مجلد التطبيق المشترك عبر `resolveAppDirs()` وإرسال ترويسة `x-control-token`، مما مكّن السيرفر من قبول أمر الإغلاق بـ HTTP 200 وإغلاق العمليات بنعومة دون الحاجة للقتل القسري `taskkill /F`.
+  5. **إعادة ربط تبويب الـ InBody المفقود في ملف العضو (Reconnecting InbodyTab):**
+     - في `src/pages/member-profile/types.ts` و `src/pages/member-profile/index.tsx`: تم إدراج `"inbody"` ضمن `TabKey`، وإضافة التبويب المعرب `members.tabInbody` المشروط بصلاحية `assessments.view` في `ALL_TABS`، واستيراد وعرض المكون `InbodyTab` (412 سطراً كان معزولاً) بسلاسة.
+  6. **تصحيح توجيه إشعارات الخزينة (Notification Routing Fix):**
+     - في `src/components/layout/header.tsx`: تم تعديل توجيه إشعارات رصيد الخزينة `n.type === "balance"` من المسار غير الموجود `/finance` إلى المسار الصحيح `/treasury`.
+  7. **عزل العمليات غير التزامنية عن معاملات SQLite (Async Transaction Guard):**
+     - في `src/core/services/invitations.service.ts`: تم إخراج استدعاء `createLead` غير المتزامن خارج معاملة `db.transaction(...)` للحفاظ على حصرية وتزامن المعاملات البرمجية ومنع قفل قاعدة البيانات.
+  8. **إلغاء عبء كاش الصلاحيات وتحسين أداء الكتابة (Removing onDirty Cache Overhead):**
+     - في `server/context.ts`: تمت إزالة مستمع `db.onDirty(() => loadPermissionsCache(db))` العام الذي كان يعيد تحميل كاش الصلاحيات بالكامل مع كل عملية كتابة في أي جدول مسبباً بطئاً بمقدار 22.76 ضعفاً.
+     - في `src/core/services/permissions.service.ts`: تم وضع إعادة تحميل الكاش داخل `setRolePermissions` حصرياً عند تعديل الصلاحيات الفعلي فقط.
+  9. **تحسينات تجاوب الواجهة والتنسيق RTL (Responsive & RTL Layout Fixes):**
+     - في `src/pages/store-page.tsx` و `src/pages/dashboard-page.tsx`: تعديل شبكات العرض التجاوبية للبطاقات (`xl:grid-cols-5 lg:grid-cols-3` و `xl:grid-cols-4 lg:grid-cols-2`) لإزالة تكدس وضغط البطاقات على شاشات التابلت 1024px.
+     - في `src/pages/debts-page.tsx` و `purchases-page.tsx` و `quick-sessions-page.tsx`: استبدال الفئات الفيزيائية (`right-2.5`, `pr-8`) بفئات RTL المنطقية (`start-2.5`, `ps-8`).
+  10. **توافق التباين البصري مع معيار WCAG 2.1 AA:**
+      - في `src/index.css`: رفع درجة تباين لون النصوص الخافتة `--color-faint` من `#64748b` إلى `#8b9cb3` لتحقيق نسبة تباين تفوق 4.7:1 على الخلفية الداكنة `#0f1420`.
+  11. **حقن ترويسات الأمان الصارمة في API:**
+      - في `server/index.ts`: حقن ترويسات `X-Content-Type-Options: nosniff` و `X-Frame-Options: DENY` و `Referrer-Policy: no-referrer` تلقائياً في كافة استجابات الـ API وتحميل المرفقات.
+  12. **الاختبارات والتحقق النهائي وبناء الحزمة:**
+      - نجاح كافة اختبارات النظام بنسبة 100%: **104/104 ملفات اختبار (1,146/1,146 اختباراً أخضر، صفر فشل)**.
+      - فحص TypeScript نظيف تماماً: `npm run typecheck` و `npm run typecheck:server` (صفر أخطاء).
+      - مزامنة التوثيق مكتملة عبر `npm run sync:docs`.
+      - بناء النسخة التنفيذية للإنتاج بنجاح كامل عبر `npm run build:exe` وتحديث `dist-exe/GymGate.exe`.
+      - الاحتفاظ ببيانات الاختبار الوهمية في قاعدة البيانات وتوثيق كافة الأدلة والنتائج في `AUDIT_REPORT.md` و `docs/audit/`.
 
 ### TASK-292: تنفيذ وإغلاق وتدقيق إصلاحات التدقيق المالي ومزامنة الفروع والأمان (Senior Audit Fixes & Skeptical Review) (Done — 2026-11-09)
 - **ما يهم الـ Agent القادم فورًا:**

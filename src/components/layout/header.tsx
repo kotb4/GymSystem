@@ -364,7 +364,7 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
                 } else if (n.type === "expiry" || n.type === "expired") {
                   navigate("/subscriptions");
                 } else if (n.type === "balance") {
-                  navigate("/finance");
+                  navigate("/treasury");
                 } else if (n.type === "card_lost") {
                   navigate("/cards");
                 } else if (n.type === "backup") {

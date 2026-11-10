@@ -537,7 +537,7 @@ export function listMembers(
     }
   }
 
-  const search = sanitizeSearchQuery(query.search);
+  const search = sanitizeSearchQuery(query.search ?? (query as { query?: string }).query);
   if (search) {
     conditions.push("(m.full_name LIKE ? OR m.phone LIKE ? OR m.member_code LIKE ?)");
     const like = `%${search}%`;
@@ -695,6 +695,8 @@ export async function purgeMember(db: Db, actor: ServiceActor, memberId: string)
     );
     db.run("DELETE FROM loyalty_credit_transactions WHERE member_id = ?", [memberId]);
     db.run("DELETE FROM loyalty_transactions WHERE member_id = ?", [memberId]);
+    db.run("DELETE FROM pdf_deliveries WHERE member_id = ?", [memberId]);
+    db.run("UPDATE quick_sessions SET invitation_member_id = NULL WHERE invitation_member_id = ?", [memberId]);
     db.run("DELETE FROM members WHERE id = ?", [memberId]);
     let filesRemoved = 0;
     if (row.photo_file_id) {

@@ -315,7 +315,7 @@ export function DashboardPage() {
           )}
 
           {/* 4 Core Hero Pulse KPI Cards */}
-          <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
             {/* KPI 1: Net Cash Flow Today */}
             <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-[#0A131A] to-[#0A1017] p-4.5 shadow-sm space-y-2">
               <div className="flex items-center justify-between">

@@ -344,12 +344,12 @@ export function QuickSessionsPage() {
               />
 
               <div className="relative w-48">
-                <Search className="size-4 absolute right-2.5 top-2.5 text-muted pointer-events-none" />
+                <Search className="size-4 absolute start-2.5 top-2.5 text-muted pointer-events-none" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="بحث باسم العميل أو الحصة..."
-                  className="pr-8 text-xs"
+                  className="ps-8 text-xs"
                 />
               </div>
             </div>

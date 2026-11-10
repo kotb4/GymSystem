@@ -107,22 +107,22 @@ export async function useGuestInvitation(
       memberCode: member.member_code,
       remaining: total - (used + 1),
     });
-
-    // 4. Automatically create a Lead in CRM if guestPhone is provided
-    if (guestPhone) {
-      try {
-        await createLead(db, actor, {
-          fullName: guestName,
-          phone: guestPhone,
-          source: "referral",
-          department: (member.department ?? "general") as "general" | "men" | "women",
-          notes: `دعوة ضيف من العضو ${member.full_name} (${member.member_code})`,
-        });
-      } catch {
-        // Silently skip if phone already exists in leads
-      }
-    }
   });
+
+  // 4. Automatically create a Lead in CRM if guestPhone is provided (outside transaction)
+  if (guestPhone) {
+    try {
+      await createLead(db, actor, {
+        fullName: guestName,
+        phone: guestPhone,
+        source: "referral",
+        department: (member.department ?? "general") as "general" | "men" | "women",
+        notes: `دعوة ضيف من العضو ${member.full_name} (${member.member_code})`,
+      });
+    } catch {
+      // Silently skip if phone already exists in leads
+    }
+  }
 
   return {
     id,
