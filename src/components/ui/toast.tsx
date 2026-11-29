@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { useT } from "@/i18n";
 
 type ToastKind = "success" | "error" | "info" | "warning";
 
@@ -26,13 +27,14 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const KIND_STYLES: Record<ToastKind, { icon: ReactNode; className: string }> = {
-  success: { icon: <CheckCircle2 />, className: "text-neon" },
+  success: { icon: <CheckCircle2 />, className: "text-emerald" },
   error: { icon: <XCircle />, className: "text-red" },
   warning: { icon: <AlertTriangle />, className: "text-amber" },
   info: { icon: <Info />, className: "text-cyan" },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [items, setItems] = useState<ToastEntry[]>([]);
   const nextId = useRef(1);
 
@@ -74,9 +76,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <p className="flex-1 text-sm font-semibold leading-snug">{item.message}</p>
                 <button
                   type="button"
-                  aria-label="close"
+                  aria-label={t("common.close")}
                   onClick={() => dismiss(item.id)}
-                  className="grid size-6 shrink-0 place-items-center rounded-md text-faint transition-colors hover:text-subtle"
+                  className="grid size-7 shrink-0 place-items-center rounded-md text-faint transition-colors hover:text-subtle"
                 >
                   <X className="size-3.5" />
                 </button>

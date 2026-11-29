@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import { api, type RegisteredBranch } from "@/api";
+import { useAuth } from "@/contexts/auth-context";
 import { useT } from "@/i18n";
 import { cn } from "@/utils/cn";
 
@@ -22,9 +23,12 @@ export function BranchFilter({
   allLabel,
 }: BranchFilterProps) {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
+  const multibranchEnabled = isFeatureEnabled("featureMultibranchEnabled");
   const [branches, setBranches] = useState<RegisteredBranch[]>([]);
 
   useEffect(() => {
+    if (!multibranchEnabled) return;
     let alive = true;
     api.sync
       .listBranches()
@@ -35,7 +39,9 @@ export function BranchFilter({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [multibranchEnabled]);
+
+  if (!multibranchEnabled) return null;
 
   // If there's only 1 branch registered and it's the main branch, still render smoothly
   return (

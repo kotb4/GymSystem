@@ -20,6 +20,7 @@ import {
   SETTING_KEYS,
   getOccupancyDurationMinutes,
   updateSetting,
+  writeSettingInternal,
 } from "@/core/services/settings.service";
 
 let db: Db;
@@ -132,5 +133,83 @@ describe("Member Portal & Live Gym Occupancy", () => {
 
     // Rejects out of range
     await expect(updateSetting(db, owner, SETTING_KEYS.occupancyDurationMinutes, "5")).rejects.toThrow();
+  });
+
+  it("respects feature flags: hides subscriptions, attendance, and inbody when respective flags are disabled", async () => {
+    const member = await createMember(db, owner, {
+      fullName: "طارق حامد",
+      phone: "01099998888",
+      gender: "male",
+      department: "general",
+    });
+
+    const plan = await createPlan(db, owner, {
+      name: "اشتراك تجريبي",
+      category: "gym",
+      price: 500,
+      durationDays: 30,
+    });
+
+    await createSubscription(db, owner, {
+      memberId: member.id,
+      planId: plan.id,
+      startDate: todayKey(),
+      price: 500,
+      paidAmount: 500,
+      paymentMethod: "cash",
+    });
+
+    const token = createPortalToken(db, member.id, member.memberCode);
+
+    // Default: subscriptions enabled
+    const p1 = getMemberPortalProfile(db, { token });
+    expect(p1.subscription).not.toBeNull();
+    expect(p1.subscription?.planName).toBe("اشتراك تجريبي");
+
+    // Disable subscriptions feature flag
+    writeSettingInternal(db, SETTING_KEYS.featureSubscriptionsEnabled, "0");
+    const p2 = getMemberPortalProfile(db, { token });
+    expect(p2.subscription).toBeNull();
+
+    // Disable attendance feature flag
+    writeSettingInternal(db, SETTING_KEYS.featureAttendanceEnabled, "0");
+    const p3 = getMemberPortalProfile(db, { token });
+    expect(p3.attendance).toEqual([]);
+    expect(p3.liveOccupancyNow).toBe(0);
+    expect(getLiveGymOccupancy(db).occupancyNow).toBe(0);
+
+    // Disable inbody feature flag
+    writeSettingInternal(db, SETTING_KEYS.featureInbodyEnabled, "0");
+    const p4 = getMemberPortalProfile(db, { token });
+    expect(p4.inbody.latest).toBeNull();
+  });
+
+  it("zeroes live occupancy in portal profile and live endpoint when featureAttendanceEnabled is disabled after check-in", async () => {
+    const member = await createMember(db, owner, {
+      fullName: "حسام غالي",
+      phone: "01077776666",
+      gender: "male",
+    });
+    const plan = await createPlan(db, owner, {
+      name: "شهري حضوري",
+      durationDays: 30,
+      price: 400,
+    });
+    await createSubscription(db, owner, {
+      memberId: member.id,
+      planId: plan.id,
+      startDate: todayKey(),
+    });
+    const card = await registerCard(db, owner, { barcodeValue: "CRD-OCC-01", kind: "physical" });
+    await assignCardByBarcode(db, owner, { barcodeValue: card.barcodeValue, memberId: member.id });
+    await recordCheckIn(db, owner, { barcode: card.barcodeValue });
+
+    const token = createPortalToken(db, member.id, member.memberCode);
+    expect(getLiveGymOccupancy(db).occupancyNow).toBe(1);
+    expect(getMemberPortalProfile(db, { token }).liveOccupancyNow).toBe(1);
+
+    writeSettingInternal(db, SETTING_KEYS.featureAttendanceEnabled, "0");
+    expect(getLiveGymOccupancy(db).occupancyNow).toBe(0);
+    expect(getMemberPortalProfile(db, { token }).liveOccupancyNow).toBe(0);
   });
 });

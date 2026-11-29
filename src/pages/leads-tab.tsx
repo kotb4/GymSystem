@@ -251,6 +251,7 @@ function KanbanCard({ lead, onOpen }: { lead: Lead; onOpen: () => void }) {
 
 function TableView({ refreshKey, onOpen }: { refreshKey: number; onOpen: (l: Lead) => void }) {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [rows, setRows] = useState<Lead[]>([]);
   const [total, setTotal] = useState(0);
@@ -328,7 +329,7 @@ function TableView({ refreshKey, onOpen }: { refreshKey: number; onOpen: (l: Lea
         const waUrl = r.phone ? buildWhatsAppDirectUrl(r.phone, `مرحباً ${r.fullName}، يسعدنا تواصلك مع نادينا! كيف يمكننا مساعدتك اليوم؟`) : null;
         return (
           <div className="flex items-center gap-1.5">
-            {waUrl ? (
+            {waUrl && isFeatureEnabled("featureWhatsappEnabled") ? (
               <a
                 href={waUrl}
                 target="_blank"
@@ -508,7 +509,7 @@ function NewLeadModal({ open, onClose, onSaved }: { open: boolean; onClose: () =
 
 function LeadDetailModal({ leadId, onClose, onChanged }: { leadId: string | null; onClose: () => void; onChanged: () => void }) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const canManage = hasPermission("leads.manage");
   const [lead, setLead] = useState<Lead | null>(null);
@@ -609,7 +610,7 @@ function LeadDetailModal({ leadId, onClose, onChanged }: { leadId: string | null
             {lead.assignedEmployeeName && <Badge variant="neutral">{t("leadsTab.assignedTo")}: {lead.assignedEmployeeName}</Badge>}
             {lead.interestedPlanName && <Badge variant="violet">{t("leadsTab.fieldPackage")}: {lead.interestedPlanName}</Badge>}
             {didConvert && <Badge variant="success">{t("leadsTab.converted")}</Badge>}
-            {lead.phone && (
+            {lead.phone && isFeatureEnabled("featureWhatsappEnabled") && (
               <a
                 href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
                 target="_blank"

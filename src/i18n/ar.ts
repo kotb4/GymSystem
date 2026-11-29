@@ -6,6 +6,8 @@ export const ar = {
     rights: "© 2026 GymGate — Powered by KOTB Digital Solutions",
   },
   common: {
+    dataTable: "جدول البيانات",
+    skipToContent: "تخطي إلى المحتوى الرئيسي",
     search: "بحث",
     searchPlaceholder: "بحث سريع…",
     actions: "إجراءات",
@@ -68,6 +70,7 @@ export const ar = {
     toDate: "إلى تاريخ",
   },
   nav: {
+    mobileNavigation: "التنقل السفلي",
     dashboard: "لوحة التحكم",
     members: "دليل الأعضاء",
     attendance: "تسجيل الحضور والاستقبال",
@@ -153,6 +156,7 @@ export const ar = {
     submitting: "جارٍ تسجيل الدخول…",
     showPassword: "إظهار كلمة المرور",
     hidePassword: "إخفاء كلمة المرور",
+    passwordVisibilityNote: "زر لتبديل إظهار أو إخفاء كلمة المرور",
     errUsername: "أدخل اسم المستخدم",
     errPassword: "أدخل كلمة المرور",
     success: "تم تسجيل الدخول بنجاح",
@@ -243,6 +247,7 @@ export const ar = {
     emergencyTunnelStarting: "جارٍ إنشاء نفق الوصول عن بُعد...",
   },
   errors: {
+    featureDisabled: "هذه الميزة معطّلة حالياً من إعدادات المطور",
     searchQueryTooLong: "نص البحث طويل جداً — الحد الأقصى 200 حرف",
     notFound: "السجل المطلوب غير موجود",
     forbidden: "ليس لديك صلاحية تنفيذ هذا الإجراء",
@@ -3944,6 +3949,12 @@ phoneInvalid: "رقم الهاتف غير صالح",
     successToast: "تم تصريح الإجراء بنجاح بواسطة {manager}",
     departmentCollision: "تعارض الأقسام: السجل يتبع لقسم ({memberDept}) بينما حسابك مقيد بقسم ({userDept})",
     cancel: "إلغاء",
+  },
+  charts: {
+    attendanceLabel: "مخطط الحضور",
+    seriesLabel: "مخطط البيانات",
+    periodColumn: "الفترة",
+    valueColumn: "القيمة",
   },
 } as const;
 

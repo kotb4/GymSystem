@@ -7,6 +7,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useT } from "@/i18n";
+import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/components/ui/toast";
 import { describeError } from "@/utils/app-error";
 import {
@@ -33,7 +34,9 @@ interface Props {
 
 export function TrainerStatementModal({ open, onClose, trainer, onPayoutRecorded }: Props) {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
   const { toast } = useToast();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
 
   const [statement, setStatement] = useState<TrainerDetailedStatement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -184,7 +187,7 @@ export function TrainerStatementModal({ open, onClose, trainer, onPayoutRecorded
                 <FileSpreadsheet className="size-3.5 text-emerald-400" />
                 <span>تصدير Excel</span>
               </Button>
-              {waUrl && (
+              {waUrl && whatsappFeatureEnabled && (
                 <a
                   href={waUrl}
                   target="_blank"

@@ -25,7 +25,7 @@ interface PaymentFormModalProps {
 
 export function PaymentFormModal({ open, onClose, onSaved, presetMember }: PaymentFormModalProps) {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
 
   const [selected, setSelected] = useState<PublicMember | null>(null);
@@ -421,7 +421,7 @@ export function PaymentFormModal({ open, onClose, onSaved, presetMember }: Payme
           <Button type="button" variant="ghost" onClick={onClose} disabled={submitting}>
             {t("common.cancel")}
           </Button>
-          {selected?.phone && (
+          {selected?.phone && isFeatureEnabled("featureWhatsappEnabled") && (
             <Button
               type="button"
               variant="secondary"

@@ -410,10 +410,10 @@ export function AuditPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all duration-200",
+                  "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-colors",
                   active
-                    ? "bg-neon/15 text-neon border border-neon/40 shadow-glow-sm"
-                    : "text-subtle hover:text-ink hover:bg-white/[0.05] border border-transparent"
+                    ? "bg-panel text-white border border-line shadow-xs"
+                    : "text-subtle hover:text-white hover:bg-panel/50 border border-transparent"
                 )}
               >
                 <span>{cat.label}</span>

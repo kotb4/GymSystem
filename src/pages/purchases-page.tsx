@@ -465,7 +465,7 @@ export function PurchasesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-main flex items-center gap-2">
-            <Truck className="size-6 text-cyan-400" />
+            <Truck className="size-6 text-primary" />
             فواتير الشراء وإدارة الموردين (Purchases & Suppliers)
           </h1>
           <p className="text-sm text-muted mt-1">
@@ -497,7 +497,7 @@ export function PurchasesPage() {
           {hasPermission("purchases.manage") && (
             <Button
               onClick={handleOpenNewInvoice}
-              className="gap-2 bg-cyan-500 hover:bg-cyan-600 text-black font-semibold"
+              className="gap-2 bg-primary hover:bg-primary-hover text-white font-bold"
             >
               <Plus className="size-4" />
               فاتورة شراء جديدة
@@ -506,8 +506,8 @@ export function PurchasesPage() {
         </div>
       </div>
 
-      {/* Glass Capsule Tabs */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/60 bg-panel/70 p-2 backdrop-blur-xl shadow-lg shadow-black/20">
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-panel p-1.5">
         {[
           { value: "invoices", label: "فواتير الشراء والتوريد", icon: FileText, badge: invoicesTotal || undefined },
           { value: "suppliers", label: "دليل الموردين والشركات", icon: Building2, badge: suppliers.length || undefined },
@@ -520,21 +520,21 @@ export function PurchasesPage() {
               type="button"
               onClick={() => setActiveTab(item.value as "invoices" | "suppliers")}
               className={cn(
-                "group relative flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200",
+                "group relative flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-colors",
                 isActive
-                  ? "bg-gradient-to-r from-cyan-500/20 via-cyan-500/15 to-transparent text-white border border-cyan-500/50 shadow-md shadow-cyan-500/10"
+                  ? "bg-surface text-foreground border border-line shadow-xs"
                   : "text-subtle hover:text-white hover:bg-surface/60 border border-transparent",
               )}
             >
               <Icon
                 className={cn(
-                  "size-4 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-cyan-400" : "text-subtle",
+                  "size-4",
+                  isActive ? "text-primary" : "text-subtle",
                 )}
               />
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="ms-1 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-400">
+                <span className="ms-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                   {item.badge}
                 </span>
               )}

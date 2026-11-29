@@ -28,7 +28,7 @@ interface SubscriptionFormModalProps {
 
 export function SubscriptionFormModal({ open, onClose, onSaved, presetMember, defaultCategory = "gym", presetPlanId }: SubscriptionFormModalProps) {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = useState<"gym" | "academy">("gym");
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -235,7 +235,7 @@ export function SubscriptionFormModal({ open, onClose, onSaved, presetMember, de
         title={presetMember ? t("members.addSubFor") : t("subs.addSubscription")}
         footer={
           <>
-            {member?.phone && (
+            {member?.phone && isFeatureEnabled("featureWhatsappEnabled") && (
               <Button
                 type="button"
                 variant="secondary"

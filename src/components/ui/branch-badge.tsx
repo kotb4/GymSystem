@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import { api, type RegisteredBranch } from "@/api";
+import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/utils/cn";
 
 let branchCache: RegisteredBranch[] | null = null;
@@ -8,9 +9,12 @@ let fetchPromise: Promise<RegisteredBranch[]> | null = null;
 const listeners = new Set<(branches: RegisteredBranch[]) => void>();
 
 export function useRegisteredBranches(): RegisteredBranch[] {
+  const { isFeatureEnabled } = useAuth();
+  const multibranchEnabled = isFeatureEnabled("featureMultibranchEnabled");
   const [branches, setBranches] = useState<RegisteredBranch[]>(branchCache || []);
 
   useEffect(() => {
+    if (!multibranchEnabled) return;
     listeners.add(setBranches);
     if (!branchCache) {
       if (!fetchPromise) {
@@ -48,9 +52,9 @@ export function useRegisteredBranches(): RegisteredBranch[] {
     return () => {
       listeners.delete(setBranches);
     };
-  }, []);
+  }, [multibranchEnabled]);
 
-  return branches;
+  return multibranchEnabled ? branches : [];
 }
 
 interface BranchBadgeProps {
@@ -60,7 +64,9 @@ interface BranchBadgeProps {
 }
 
 export function BranchBadge({ branchId, className, showFullName = false }: BranchBadgeProps) {
+  const { isFeatureEnabled } = useAuth();
   const branches = useRegisteredBranches();
+  if (!isFeatureEnabled("featureMultibranchEnabled")) return null;
   const normalizedId = branchId || "main";
   const branch = branches.find((b) => b.branchId === normalizedId);
 

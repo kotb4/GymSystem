@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Download, MessageCircle, Plus, Scale, Trash2, TrendingDown, Sparkles, Activity } from "lucide-react";
+import { Download, MessageCircle, Plus, Scale, Trash2, TrendingDown, Activity } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { TabProps } from "../types";
 import { permissionDeniedNode } from "../helpers";
@@ -20,7 +20,7 @@ import { buildWhatsAppDirectUrl } from "@/core/whatsapp";
 
 export function InbodyTab({ ctx }: TabProps) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [assessments, setAssessments] = useState<PublicAssessment[]>([]);
   const [progress, setProgress] = useState<ProgressComparison | null>(null);
@@ -222,7 +222,7 @@ export function InbodyTab({ ctx }: TabProps) {
       key: "muscleMass",
       header: t("inbody.muscleMass"),
       render: (row) => (
-        <span className="tabnum font-bold text-neon">
+        <span className="tabnum font-bold text-primary">
           {row.muscleMassKg != null ? `${row.muscleMassKg} كجم` : "—"}
         </span>
       ),
@@ -242,15 +242,17 @@ export function InbodyTab({ ctx }: TabProps) {
       header: t("common.actions"),
       render: (row) => (
         <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onShareWhatsApp(row)}
-            title={t("inbody.shareWhatsApp")}
-            className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
-          >
-            <MessageCircle className="size-3.5" />
-          </Button>
+          {isFeatureEnabled("featureWhatsappEnabled") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onShareWhatsApp(row)}
+              title={t("inbody.shareWhatsApp")}
+              className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
+            >
+              <MessageCircle className="size-3.5" />
+            </Button>
+          )}
           {hasPermission("assessments.manage") && ctx.member.status !== "archived" && (
             <Button
               size="sm"
@@ -274,20 +276,24 @@ export function InbodyTab({ ctx }: TabProps) {
           <StatCard
             title={t("members.formWeight")}
             subtitle={
-              deltaWeight?.delta != null
-                ? `${deltaWeight.delta > 0 ? "+" : ""}${deltaWeight.delta.toFixed(1)} كجم عن القياس السابق`
-                : "—"
+              deltaWeight?.delta != null ? (
+                <span>
+                  <bdi dir="ltr">{deltaWeight.delta > 0 ? "+" : ""}{deltaWeight.delta.toFixed(1)}</bdi> كجم عن القياس السابق
+                </span>
+              ) : "—"
             }
             value={progress?.latest?.weightKg != null ? `${progress.latest.weightKg} كجم` : "—"}
             icon={<Scale className="size-5" />}
-            accent="cyan"
+            accent="neon"
           />
           <StatCard
             title={t("inbody.bodyFat")}
             subtitle={
-              deltaBodyFat?.delta != null
-                ? `${deltaBodyFat.delta > 0 ? "+" : ""}${deltaBodyFat.delta.toFixed(1)}% فارق الدهون`
-                : "—"
+              deltaBodyFat?.delta != null ? (
+                <span>
+                  <bdi dir="ltr">{deltaBodyFat.delta > 0 ? "+" : ""}{deltaBodyFat.delta.toFixed(1)}%</bdi> فارق الدهون
+                </span>
+              ) : "—"
             }
             value={progress?.latest?.bodyFatPercent != null ? `${progress.latest.bodyFatPercent}%` : "—"}
             icon={<TrendingDown className="size-5" />}
@@ -296,24 +302,28 @@ export function InbodyTab({ ctx }: TabProps) {
           <StatCard
             title={t("inbody.muscleMass")}
             subtitle={
-              deltaMuscle?.delta != null
-                ? `${deltaMuscle.delta > 0 ? "+" : ""}${deltaMuscle.delta.toFixed(1)} كجم كتلة عضلية`
-                : "—"
+              deltaMuscle?.delta != null ? (
+                <span>
+                  <bdi dir="ltr">{deltaMuscle.delta > 0 ? "+" : ""}{deltaMuscle.delta.toFixed(1)}</bdi> كجم كتلة عضلية
+                </span>
+              ) : "—"
             }
             value={progress?.latest?.muscleMassKg != null ? `${progress.latest.muscleMassKg} كجم` : "—"}
-            icon={<Sparkles className="size-5" />}
+            icon={<Activity className="size-5" />}
             accent="neon"
           />
           <StatCard
             title="مؤشر كتلة الجسم (BMI)"
             subtitle={
-              deltaBmi?.delta != null
-                ? `${deltaBmi.delta > 0 ? "+" : ""}${deltaBmi.delta.toFixed(1)} فارق المؤشر`
-                : "—"
+              deltaBmi?.delta != null ? (
+                <span>
+                  <bdi dir="ltr">{deltaBmi.delta > 0 ? "+" : ""}{deltaBmi.delta.toFixed(1)}</bdi> فارق المؤشر
+                </span>
+              ) : "—"
             }
             value={progress?.latest?.bmi != null ? `${progress.latest.bmi}` : "—"}
             icon={<Activity className="size-5" />}
-            accent="violet"
+            accent="cyan"
           />
         </div>
       ) : null}

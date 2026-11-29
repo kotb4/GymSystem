@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
+import { useT } from "@/i18n";
 import type { ChartDataset, ChartPoint } from "@/types";
 import { formatNumber } from "@/services/format";
 
@@ -27,6 +28,7 @@ function visibleIndices(n: number): number[] {
 }
 
 export function AttendanceChart({ dataset }: AttendanceChartProps) {
+  const t = useT();
   const { points, mode } = dataset;
   const [hover, setHover] = useState<number | null>(null);
 
@@ -73,6 +75,8 @@ export function AttendanceChart({ dataset }: AttendanceChartProps) {
 
       <div className="relative min-w-0 flex-1">
         <svg
+          role="img"
+          aria-label={t("charts.attendanceLabel")}
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           className="block h-[200px] w-full"
@@ -177,6 +181,23 @@ export function AttendanceChart({ dataset }: AttendanceChartProps) {
             </span>
           ))}
         </div>
+        <table className="visually-hidden">
+          <caption>{t("charts.attendanceLabel")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("charts.periodColumn")}</th>
+              <th scope="col">{t("charts.valueColumn")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((p, i) => (
+              <tr key={i}>
+                <td>{p.label}</td>
+                <td>{formatNumber(p.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

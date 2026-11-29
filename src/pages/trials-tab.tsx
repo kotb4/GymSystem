@@ -100,6 +100,7 @@ function StatChip({ label, value, tone }: { label: string; value: string | numbe
 
 function TrialsView({ refreshKey, onOpen }: { refreshKey: number; onOpen: (t: Trial) => void }) {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [rows, setRows] = useState<Trial[]>([]);
   const [total, setTotal] = useState(0);
@@ -179,7 +180,7 @@ function TrialsView({ refreshKey, onOpen }: { refreshKey: number; onOpen: (t: Tr
         const waUrl = r.phone ? buildWhatsAppDirectUrl(r.phone, `مرحباً بك في نادينا! نتمنى أن تكون جلستك التجريبية نالت إعجابك. هل لديك أي استفسار عن باقات الاشتراك؟`) : null;
         return (
           <div className="flex items-center gap-1.5">
-            {waUrl ? (
+            {waUrl && isFeatureEnabled("featureWhatsappEnabled") ? (
               <a
                 href={waUrl}
                 target="_blank"

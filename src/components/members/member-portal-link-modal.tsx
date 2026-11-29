@@ -13,6 +13,7 @@ import QRCode from "qrcode";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/api";
 import { buildWhatsAppDirectUrl } from "@/core/whatsapp";
 import type { PublicMember } from "@/core/services/members.service";
@@ -25,6 +26,8 @@ interface MemberPortalLinkModalProps {
 
 export function MemberPortalLinkModal({ open, onClose, member }: MemberPortalLinkModalProps) {
   const { toast } = useToast();
+  const { isFeatureEnabled } = useAuth();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
   const [loading, setLoading] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [portalUrl, setPortalUrl] = useState<string>("");
@@ -261,7 +264,7 @@ export function MemberPortalLinkModal({ open, onClose, member }: MemberPortalLin
 
         {/* Action Buttons */}
         <div className="space-y-2 pt-2 border-t border-slate-800">
-          {member.phone && (
+          {member.phone && whatsappFeatureEnabled && (
             <div className="flex items-center gap-2">
               <Button
                 type="button"

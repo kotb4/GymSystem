@@ -63,7 +63,7 @@ const SMART_OPTIONS: Array<SmartFilter> = [
 
 export function MembersPage() {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -228,7 +228,7 @@ export function MembersPage() {
       render: (row) => (
         <Link to={`/members/${row.id}`} className="flex items-center gap-2.5">
           <Avatar name={row.fullName} size="sm" />
-          <span className="font-bold hover:text-neon">{row.fullName}</span>
+          <span className="font-bold hover:text-primary transition-colors">{row.fullName}</span>
         </Link>
       ),
     },
@@ -238,7 +238,7 @@ export function MembersPage() {
       render: (row) => (
         <div className="flex items-center gap-1.5" dir="ltr">
           <span className="tabnum text-subtle">{row.phone}</span>
-          {row.phone !== "—" && (
+          {row.phone !== "—" && isFeatureEnabled("featureWhatsappEnabled") && (
             <button
               type="button"
               onClick={(e) => {
@@ -287,7 +287,7 @@ export function MembersPage() {
               const nextStatus: MemberStatus = row.status === "active" ? "inactive" : "active";
               void handleQuickStatusToggle(row.id, nextStatus);
             }}
-            className="group inline-flex items-center gap-1 transition-transform hover:scale-105 cursor-pointer"
+            className="group inline-flex items-center gap-1 cursor-pointer"
             title={
               row.status === "active"
                 ? "انقر للتحويل إلى غير نشط"
@@ -297,7 +297,7 @@ export function MembersPage() {
             <Badge
               variant={meta.variant}
               dot
-              className="cursor-pointer group-hover:ring-1 group-hover:ring-primary/60 transition-all"
+              className="cursor-pointer group-hover:ring-1 group-hover:ring-primary/60 transition-colors"
             >
               {meta.label}
             </Badge>
@@ -477,7 +477,7 @@ export function MembersPage() {
                   setEditTarget(null);
                   setFormOpen(true);
                 }}
-                className="bg-primary text-white font-bold shadow-glow-sm"
+                className="bg-primary text-white font-bold"
               >
                 <UserPlus className="size-4" />
                 <span>{t("members.addMember")}</span>
@@ -498,17 +498,17 @@ export function MembersPage() {
             setPage(1);
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
+            "text-start transition-colors duration-150 rounded-xl p-0.5",
             !trashMode && status === "all" && smart === "all"
-              ? "ring-2 ring-cyan shadow-md shadow-cyan/20"
+              ? "ring-1 ring-primary/60"
               : "hover:opacity-90",
           )}
         >
           <StatCard
-            icon={<UsersRound className="w-5 h-5 text-cyan" />}
+            icon={<UsersRound className="w-5 h-5 text-primary" />}
             title="إجمالي الأعضاء"
             value={formatNumber(kpiStats.total)}
-            accent="cyan"
+            accent="neon"
             subtitle="جميع المسجلين بالسيستم"
           />
         </button>
@@ -522,14 +522,14 @@ export function MembersPage() {
             setPage(1);
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
+            "text-start transition-colors duration-150 rounded-xl p-0.5",
             !trashMode && status === "active" && smart === "all"
-              ? "ring-2 ring-emerald shadow-md shadow-emerald/20"
+              ? "ring-1 ring-emerald-500/60"
               : "hover:opacity-90",
           )}
         >
           <StatCard
-            icon={<CheckCircle2 className="w-5 h-5 text-emerald" />}
+            icon={<CheckCircle2 className="w-5 h-5 text-emerald-400" />}
             title="المشتركون النشطون"
             value={formatNumber(kpiStats.active)}
             accent="emerald"
@@ -546,14 +546,14 @@ export function MembersPage() {
             setPage(1);
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
+            "text-start transition-colors duration-150 rounded-xl p-0.5",
             !trashMode && status === "inactive" && smart === "all"
-              ? "ring-2 ring-amber shadow-md shadow-amber/20"
+              ? "ring-1 ring-amber-500/60"
               : "hover:opacity-90",
           )}
         >
           <StatCard
-            icon={<Clock className="w-5 h-5 text-amber" />}
+            icon={<Clock className="w-5 h-5 text-amber-400" />}
             title="الأعضاء غير النشطين"
             value={formatNumber(kpiStats.inactive)}
             accent="amber"
@@ -570,14 +570,14 @@ export function MembersPage() {
             setPage(1);
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
+            "text-start transition-colors duration-150 rounded-xl p-0.5",
             !trashMode && smart === "expired"
-              ? "ring-2 ring-neon shadow-md shadow-neon/20"
+              ? "ring-1 ring-primary/60"
               : "hover:opacity-90",
           )}
         >
           <StatCard
-            icon={<AlertTriangle className="w-5 h-5 text-neon" />}
+            icon={<AlertTriangle className="w-5 h-5 text-primary" />}
             title="أوشكت / انتهت"
             value={formatNumber(kpiStats.expiring)}
             accent="neon"
@@ -594,14 +594,14 @@ export function MembersPage() {
             setPage(1);
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
+            "text-start transition-colors duration-150 rounded-xl p-0.5",
             !trashMode && status === "archived"
-              ? "ring-2 ring-red shadow-md shadow-red/20"
+              ? "ring-1 ring-rose-500/60"
               : "hover:opacity-90",
           )}
         >
           <StatCard
-            icon={<ArchiveRestore className="w-5 h-5 text-red" />}
+            icon={<ArchiveRestore className="w-5 h-5 text-rose-400" />}
             title="المؤرشفون"
             value={formatNumber(kpiStats.archived)}
             accent="red"
@@ -611,12 +611,10 @@ export function MembersPage() {
       </div>
 
       <Card>
-
-
         <div className="flex flex-col gap-3 border-b border-line px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between bg-surface/40">
           <div className="flex flex-wrap items-center gap-2">
-            {/* Glass capsule department filter pills */}
-            <div className="flex items-center gap-1 rounded-full border border-panel-border/50 bg-panel/60 p-1 backdrop-blur-md">
+            {/* Department filter pills */}
+            <div className="flex items-center gap-1 rounded-full border border-line bg-panel p-1">
               {deptOptions.map((opt) => {
                 const isActive = deptFilter === opt.value;
                 return (
@@ -628,10 +626,10 @@ export function MembersPage() {
                       setPage(1);
                     }}
                     className={cn(
-                      "rounded-full px-3 py-1 text-xs font-bold transition-all duration-200",
+                      "rounded-full px-3 py-1 text-xs font-bold transition-colors",
                       isActive
-                        ? "bg-primary text-black font-extrabold shadow-[0_0_12px_rgba(var(--primary-rgb),0.3)]"
-                        : "text-subtle hover:text-white hover:bg-surface/60",
+                        ? "bg-primary text-white"
+                        : "text-subtle hover:text-white hover:bg-surface",
                     )}
                   >
                     {opt.label}
@@ -641,7 +639,7 @@ export function MembersPage() {
             </div>
 
             {!trashMode && (
-              <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line bg-surface/90 p-1">
+              <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line bg-surface p-1">
                 {STATUS_OPTIONS.map((s) => {
                   const active = status === s;
                   return (
@@ -653,8 +651,8 @@ export function MembersPage() {
                         setPage(1);
                       }}
                       className={cn(
-                        "rounded-lg px-3.5 py-1 text-xs font-bold transition-all",
-                        active ? "bg-primary text-white shadow-glow-sm" : "text-subtle hover:bg-white/[0.05] hover:text-ink"
+                        "rounded-lg px-3.5 py-1 text-xs font-bold transition-colors",
+                        active ? "bg-primary text-white" : "text-subtle hover:bg-white/[0.05] hover:text-foreground"
                       )}
                     >
                       {s === "all" ? t("common.all") : t(`status.${s}`)}

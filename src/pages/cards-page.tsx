@@ -12,7 +12,6 @@ import {
   ShieldBan,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Trash2,
   Undo2,
   UserCheck,
@@ -59,7 +58,7 @@ type ConfirmKind = "unassign" | "lost" | "delete" | null;
 export function CardsPage() {
   const t = useT();
   const navigate = useNavigate();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -215,7 +214,7 @@ export function CardsPage() {
 
       const cardId = assignRes?.card?.id;
 
-      if (hubSendWhatsapp && cardId && hasPermission("cards.send")) {
+      if (hubSendWhatsapp && cardId && hasPermission("cards.send") && isFeatureEnabled("featureWhatsappEnabled")) {
         try {
           await api.cards.queueDelivery(cardId, true);
           await api.cards.sendPendingDeliveries(1);
@@ -363,7 +362,7 @@ export function CardsPage() {
           <button
             type="button"
             onClick={() => navigate(`/members/${row.memberId}`)}
-            className="font-semibold text-ink hover:text-neon transition-colors"
+            className="font-semibold text-ink hover:text-primary transition-colors"
           >
             {row.memberName}
           </button>
@@ -503,7 +502,7 @@ export function CardsPage() {
                   onClick={() => setAutoGenOpen(true)}
                   title={t("cards.autoGenerate")}
                 >
-                  <Sparkles className="size-4 text-neon" />
+                  <CreditCard className="size-4 text-primary" />
                   <span>{t("cards.autoGenerate")}</span>
                 </Button>
                 <Button
@@ -521,7 +520,7 @@ export function CardsPage() {
                 <Button
                   size="sm"
                   onClick={openRegister}
-                  className="bg-primary text-white font-bold shadow-glow-sm"
+                  className="bg-primary text-white font-bold"
                 >
                   <PlusCircle className="size-4" />
                   <span>{t("cards.register")}</span>
@@ -540,17 +539,17 @@ export function CardsPage() {
             setFilterMode("all");
             setPage(1);
           }}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors duration-150 ${
             filterMode === "all"
-              ? "border-neon/60 bg-neon/10 shadow-sm shadow-neon/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 bg-primary/[0.06]"
+              : "border-line bg-surface hover:border-line hover:bg-surface"
           }`}
         >
           <div className="flex items-center justify-between text-subtle">
             <span className="text-xs font-semibold">{t("cards.statsTotal")}</span>
             <CreditCard className="size-4 text-faint" />
           </div>
-          <p className="tabnum text-2xl font-black text-ink">{formatNumber(stats?.total ?? 0)}</p>
+          <p className="tabnum text-2xl font-bold text-ink">{formatNumber(stats?.total ?? 0)}</p>
         </button>
 
         <button
@@ -559,17 +558,17 @@ export function CardsPage() {
             setFilterMode("available");
             setPage(1);
           }}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors duration-150 ${
             filterMode === "available"
-              ? "border-amber/60 bg-amber/10 shadow-sm shadow-amber/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-amber-500/50 bg-amber-500/[0.06]"
+              : "border-line bg-surface hover:border-line hover:bg-surface"
           }`}
         >
           <div className="flex items-center justify-between text-amber">
             <span className="text-xs font-semibold">{t("cards.statsAvailable")}</span>
             <PackageCheck className="size-4 text-amber" />
           </div>
-          <p className="tabnum text-2xl font-black text-amber">{formatNumber(stats?.available ?? 0)}</p>
+          <p className="tabnum text-2xl font-bold text-amber">{formatNumber(stats?.available ?? 0)}</p>
         </button>
 
         <button
@@ -578,17 +577,17 @@ export function CardsPage() {
             setFilterMode("assigned");
             setPage(1);
           }}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors duration-150 ${
             filterMode === "assigned"
-              ? "border-emerald/60 bg-emerald/10 shadow-sm shadow-emerald/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-emerald-500/50 bg-emerald-500/[0.06]"
+              : "border-line bg-surface hover:border-line hover:bg-surface"
           }`}
         >
           <div className="flex items-center justify-between text-emerald">
             <span className="text-xs font-semibold">{t("cards.statsAssigned")}</span>
             <UserCheck className="size-4 text-emerald" />
           </div>
-          <p className="tabnum text-2xl font-black text-emerald">{formatNumber(stats?.assigned ?? 0)}</p>
+          <p className="tabnum text-2xl font-bold text-emerald">{formatNumber(stats?.assigned ?? 0)}</p>
         </button>
 
         <button
@@ -597,17 +596,17 @@ export function CardsPage() {
             setFilterMode("virtual");
             setPage(1);
           }}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors duration-150 ${
             filterMode === "virtual"
-              ? "border-sky-500/60 bg-sky-500/10 shadow-sm shadow-sky-500/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 bg-primary/[0.06]"
+              : "border-line bg-surface hover:border-line hover:bg-surface"
           }`}
         >
-          <div className="flex items-center justify-between text-sky-400">
+          <div className="flex items-center justify-between text-primary">
             <span className="text-xs font-semibold">{t("cards.statsVirtual")}</span>
-            <Smartphone className="size-4 text-sky-400" />
+            <Smartphone className="size-4 text-primary" />
           </div>
-          <p className="tabnum text-2xl font-black text-sky-400">{formatNumber(stats?.virtual ?? 0)}</p>
+          <p className="tabnum text-2xl font-bold text-primary">{formatNumber(stats?.virtual ?? 0)}</p>
         </button>
 
         <button
@@ -616,17 +615,17 @@ export function CardsPage() {
             setFilterMode("lost_blocked");
             setPage(1);
           }}
-          className={`col-span-2 flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 sm:col-span-1 ${
+          className={`col-span-2 flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors duration-150 sm:col-span-1 ${
             filterMode === "lost_blocked"
-              ? "border-red/60 bg-red/10 shadow-sm shadow-red/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-rose-500/50 bg-rose-500/[0.06]"
+              : "border-line bg-surface hover:border-line hover:bg-surface"
           }`}
         >
           <div className="flex items-center justify-between text-red">
             <span className="text-xs font-semibold">{t("cards.statsLostBlocked")}</span>
             <Ban className="size-4 text-red" />
           </div>
-          <p className="tabnum text-2xl font-black text-red">
+          <p className="tabnum text-2xl font-bold text-red">
             {formatNumber((stats?.lost ?? 0) + (stats?.blocked ?? 0))}
           </p>
         </button>
@@ -634,11 +633,11 @@ export function CardsPage() {
 
       {/* 2. INSTANT SCAN & ASSIGN HUB */}
       {hasPermission("cards.assign") && (
-        <Card className="border-neon/20 bg-gradient-to-r from-panel via-panel to-neon/5">
+        <Card className="border-line bg-panel">
           <div className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-neon">
-                <Sparkles className="size-4" />
+              <div className="flex items-center gap-2 text-primary">
+                <CreditCard className="size-4" />
                 <h3 className="text-sm font-bold">{t("cards.hubTitle")}</h3>
               </div>
               <p className="hidden text-xs text-faint sm:block">{t("cards.hubDesc")}</p>
@@ -704,7 +703,7 @@ export function CardsPage() {
               </div>
 
               {/* WhatsApp Toggle option */}
-              {hasPermission("cards.send") && (
+              {hasPermission("cards.send") && isFeatureEnabled("featureWhatsappEnabled") && (
                 <div className="flex items-center gap-2 pt-1 text-xs">
                   <label className="flex cursor-pointer select-none items-center gap-2 text-subtle hover:text-ink">
                     <input

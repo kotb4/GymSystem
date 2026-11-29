@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Rocket, HardDriveDownload } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
@@ -27,6 +27,19 @@ export function SetupPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    gymName?: string;
+    ownerFullName?: string;
+    ownerPhone?: string;
+    username?: string;
+    password?: string;
+  }>({});
+  const gymNameRef = useRef<HTMLInputElement>(null);
+  const ownerFullNameRef = useRef<HTMLInputElement>(null);
+  const ownerPhoneRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const passwordMessageId = useId();
   const [legacySize, setLegacySize] = useState<string | null>(null);
   const [legacyBusy, setLegacyBusy] = useState(false);
   const [legacyDone, setLegacyDone] = useState(false);
@@ -78,24 +91,20 @@ export function SetupPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!gymName.trim()) {
-      setError(t("errors.gymNameRequired"));
-      return;
-    }
-    if (!ownerFullName.trim()) {
-      setError(t("errors.fullNameRequired"));
-      return;
-    }
-    if (!username.trim()) {
-      setError(t("auth.errUsername"));
-      return;
-    }
-    if (!password) {
-      setError(t("auth.errPassword"));
-      return;
-    }
-    if (!ownerPhone.trim()) {
-      setError(t("setup.phoneRequired"));
+    const nextErrors: typeof fieldErrors = {};
+    if (!gymName.trim()) nextErrors.gymName = t("errors.gymNameRequired");
+    if (!ownerFullName.trim()) nextErrors.ownerFullName = t("errors.fullNameRequired");
+    if (!ownerPhone.trim()) nextErrors.ownerPhone = t("setup.phoneRequired");
+    if (!username.trim()) nextErrors.username = t("auth.errUsername");
+    if (!password) nextErrors.password = t("auth.errPassword");
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.gymName) gymNameRef.current?.focus();
+      else if (nextErrors.ownerFullName) ownerFullNameRef.current?.focus();
+      else if (nextErrors.ownerPhone) ownerPhoneRef.current?.focus();
+      else if (nextErrors.username) usernameRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
       return;
     }
     setSubmitting(true);
@@ -116,26 +125,21 @@ export function SetupPage() {
   };
 
   return (
-    <div className="relative isolate grid min-h-screen place-items-center overflow-hidden bg-base px-4">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-32 start-1/2 size-[560px] -translate-x-1/2 rounded-full bg-neon/[0.07] blur-[140px]" />
-        <div className="absolute -bottom-40 -start-24 size-[420px] rounded-full bg-cyan/[0.05] blur-[130px]" />
-      </div>
-
-      <div className="w-full max-w-[480px]">
+    <div className="relative isolate grid min-h-dvh place-items-center bg-base px-4 py-8">
+      <div className="w-full max-w-[460px]">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           {/* Official Transparent KOTB Wordmark */}
           <img
             src="/branding/kotb-logo.png"
             alt="KOTB Digital Solutions"
-            className="h-11 object-contain drop-shadow-md select-none"
+            className="h-10 object-contain drop-shadow-sm select-none"
           />
 
           <div className="mt-1 flex flex-col items-center gap-1.5">
-            <h1 className="text-2xl font-black tracking-tight text-white font-sans">
+            <h1 className="text-2xl font-bold tracking-tight text-white font-sans">
               GymGate
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#0055FF]/40 bg-[#0055FF]/10 px-3 py-0.5 text-[11px] font-bold text-[#00D2FF] shadow-glow-sm">
+            <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-0.5 text-[11px] font-medium text-subtle font-mono">
               Powered by KOTB Digital Solutions
             </span>
           </div>
@@ -143,8 +147,8 @@ export function SetupPage() {
           <div className="mt-1">
             <p className="text-sm font-bold text-ink">{t("setup.title")}</p>
             <p className="mt-0.5 text-xs text-subtle">{t("setup.subtitle")}</p>
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-neon/30 bg-neon/10 px-3 py-1 text-[11px] font-bold text-neon">
-              <Rocket className="size-3" />
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-0.5 text-[11px] font-medium text-subtle">
+              <Rocket className="size-3 text-primary" />
               {t("setup.stepInfo")}
             </p>
           </div>
@@ -179,26 +183,44 @@ export function SetupPage() {
           )}
           <form onSubmit={onSubmit} noValidate className="space-y-4">
             <Input
+              ref={gymNameRef}
               label={t("setup.gymName")}
               placeholder={t("setup.gymNamePh")}
               value={gymName}
-              onChange={(e) => setGymName(e.target.value)}
+              onChange={(e) => {
+                setGymName(e.target.value);
+                setFieldErrors((p) => ({ ...p, gymName: undefined }));
+              }}
+              error={fieldErrors.gymName}
               disabled={submitting}
               autoFocus
             />
             <Input
+              ref={ownerFullNameRef}
               label={t("setup.ownerName")}
               placeholder={t("setup.ownerNamePh")}
               value={ownerFullName}
-              onChange={(e) => setOwnerFullName(e.target.value)}
+              onChange={(e) => {
+                setOwnerFullName(e.target.value);
+                setFieldErrors((p) => ({ ...p, ownerFullName: undefined }));
+              }}
+              error={fieldErrors.ownerFullName}
               disabled={submitting}
             />
             <Input
+              ref={ownerPhoneRef}
               label={t("setup.ownerPhone")}
               placeholder={t("setup.ownerPhonePh")}
               dir="ltr"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               value={ownerPhone}
-              onChange={(e) => setOwnerPhone(e.target.value)}
+              onChange={(e) => {
+                setOwnerPhone(e.target.value);
+                setFieldErrors((p) => ({ ...p, ownerPhone: undefined }));
+              }}
+              error={fieldErrors.ownerPhone}
               disabled={submitting}
             />
             <div className="space-y-1.5">
@@ -206,11 +228,19 @@ export function SetupPage() {
                 {t("setup.username")}
               </label>
               <Input
+                ref={usernameRef}
                 id="setup-username"
                 dir="ltr"
-                autoComplete="off"
+                autoComplete="username"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  setFieldErrors((p) => ({ ...p, username: undefined }));
+                }}
+                error={fieldErrors.username}
                 disabled={submitting}
               />
               <p className="text-[11px] text-faint">{t("setup.usernameHint")}</p>
@@ -220,14 +250,26 @@ export function SetupPage() {
                 {t("auth.password")}
               </label>
               <PasswordInput
+                ref={passwordRef}
                 id="setup-password"
                 autoComplete="new-password"
                 placeholder="••••••••"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setFieldErrors((p) => ({ ...p, password: undefined }));
+                }}
+                aria-invalid={fieldErrors.password ? true : undefined}
+                aria-describedby={passwordMessageId}
                 disabled={submitting}
               />
-              <p className="text-[11px] text-faint">{t("setup.strengthWeak")}</p>
+              {fieldErrors.password ? (
+                <p id={passwordMessageId} role="alert" className="text-xs font-semibold text-red">
+                  {fieldErrors.password}
+                </p>
+              ) : (
+                <p id={passwordMessageId} className="text-[11px] text-faint">{t("setup.strengthWeak")}</p>
+              )}
             </div>
 
             {error && (

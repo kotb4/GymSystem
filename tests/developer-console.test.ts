@@ -29,7 +29,7 @@ import {
   resetClockTamper,
   licenseStatus,
 } from "../server/license/session";
-import { readSetting, SETTING_KEYS } from "../src/core/services/settings.service";
+import { readSetting, SETTING_KEYS, getWhatsAppConfig, isWhatsappBotEnabled, writeSettingInternal } from "../src/core/services/settings.service";
 import type { ServiceActor } from "../src/core/permissions";
 import { verifyPassword } from "../src/core/auth/password";
 
@@ -367,5 +367,25 @@ describe("Developer Console & Management", () => {
     // Toggle attendance module
     setFeatureFlag(db, devActor, "featureAttendanceEnabled", false);
     expect(getFeatureFlags(db, devActor).featureAttendanceEnabled).toBe(false);
+
+    // Toggle WhatsApp module and verify system transport and bot reflect the flag
+    writeSettingInternal(db, SETTING_KEYS.whatsappEnabled, "1");
+    writeSettingInternal(db, SETTING_KEYS.whatsappApiUrl, "http://127.0.0.1:8891");
+    expect(getWhatsAppConfig(db).enabled).toBe(true);
+    expect(isWhatsappBotEnabled(db)).toBe(true);
+
+    setFeatureFlag(db, devActor, "featureWhatsappEnabled", false);
+    expect(getFeatureFlags(db, devActor).featureWhatsappEnabled).toBe(false);
+    expect(getWhatsAppConfig(db).enabled).toBe(false);
+    expect(isWhatsappBotEnabled(db)).toBe(false);
+
+    // Toggle InBody module
+    setFeatureFlag(db, devActor, "featureInbodyEnabled", false);
+    expect(getFeatureFlags(db, devActor).featureInbodyEnabled).toBe(false);
+    expect(readSetting(db, SETTING_KEYS.featureInbodyEnabled)).toBe("0");
+
+    setFeatureFlag(db, devActor, "featureInbodyEnabled", true);
+    expect(getFeatureFlags(db, devActor).featureInbodyEnabled).toBe(true);
+    expect(readSetting(db, SETTING_KEYS.featureInbodyEnabled)).toBe("1");
   });
 });

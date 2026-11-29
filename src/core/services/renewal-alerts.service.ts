@@ -4,8 +4,8 @@ import { requirePermission, type ServiceActor } from "@/core/permissions";
 import type { Db, Row } from "@/db/engine";
 import { assertDepartmentAccess } from "./department";
 import { getMemberRowById } from "./members.service";
-import { readSetting, SETTING_KEYS } from "./settings.service";
-import { mockTransport, whatsappTransport, type MessageTransport, DEVELOPER_CREDIT_LINE } from "./card-delivery.service";
+import { DEVELOPER_CREDIT_LINE } from "./card-delivery.service";
+import { resolveWhatsappTransport } from "./whatsapp-transport";
 
 export interface RenewalCandidate {
   subscriptionId: string;
@@ -42,21 +42,6 @@ export interface SendRenewalReminderResult {
     status: "sent" | "failed" | "skipped";
     error?: string;
   }>;
-}
-
-function envFlag(name: string): boolean {
-  const proc = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } };
-  return proc.process?.env?.[name] === "1";
-}
-
-function resolveTransport(db: Db): { transport: MessageTransport | null; provider: "mock" | "whatsapp" | "none" } {
-  if (envFlag("GYM_CRM_MOCK")) return { transport: mockTransport, provider: "mock" };
-  const enabled = readSetting(db, SETTING_KEYS.whatsappEnabled) === "1";
-  const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-  if (enabled && apiUrl !== "") {
-    return { transport: whatsappTransport(apiUrl), provider: "whatsapp" };
-  }
-  return { transport: null, provider: "none" };
 }
 
 /**
@@ -174,7 +159,7 @@ export async function sendRenewalReminders(
     throw errValidation("errors.noSubscriptionsSelected");
   }
 
-  const { transport, provider } = resolveTransport(db);
+  const { transport, provider } = resolveWhatsappTransport(db);
 
   const result: SendRenewalReminderResult = {
     sentCount: 0,

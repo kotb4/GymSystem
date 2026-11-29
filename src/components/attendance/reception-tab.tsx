@@ -14,7 +14,6 @@ import {
   ScanLine,
   Search,
   ShieldAlert,
-  Sparkles,
   Trash2,
   UserRound,
   UserRoundCheck,
@@ -597,22 +596,19 @@ export function ReceptionTab() {
               type="button"
               onClick={() => setActiveRightTab("live")}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border p-3.5 text-start transition-all duration-200",
-                "bg-panel/70 backdrop-blur-md hover:scale-[1.01] active:scale-[0.99]",
+                "relative overflow-hidden rounded-2xl border p-3.5 text-start transition-colors duration-150",
+                "bg-panel",
                 activeRightTab === "live"
-                  ? "border-emerald-500/60 shadow-[0_0_15px_rgba(16,185,129,0.2)] bg-emerald-500/[0.04]"
-                  : "border-white/[0.08] hover:border-emerald-500/40 hover:bg-white/[0.04]"
+                  ? "border-emerald-500/50 bg-emerald-500/[0.06]"
+                  : "border-line hover:border-emerald-500/30 hover:bg-white/[0.02]"
               )}
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-subtle">المتواجدون الآن</span>
-                <span className="relative flex size-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-                </span>
+                <span className="size-2 rounded-full bg-emerald-500" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tabnum font-mono text-2xl font-black text-emerald-400">
+                <span className="tabnum font-mono text-2xl font-bold text-emerald-400">
                   {liveOccupantsCount || telemetry.liveOccupants}
                 </span>
                 <span className="text-[11px] text-subtle">عضو في الجيم</span>
@@ -628,26 +624,26 @@ export function ReceptionTab() {
               type="button"
               onClick={() => setActiveRightTab("history")}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border p-3.5 text-start transition-all duration-200",
-                "bg-panel/70 backdrop-blur-md hover:scale-[1.01] active:scale-[0.99]",
+                "relative overflow-hidden rounded-2xl border p-3.5 text-start transition-colors duration-150",
+                "bg-panel",
                 activeRightTab === "history"
-                  ? "border-cyan-500/60 shadow-[0_0_15px_rgba(6,182,212,0.2)] bg-cyan-500/[0.04]"
-                  : "border-white/[0.08] hover:border-cyan-500/40 hover:bg-white/[0.04]"
+                  ? "border-primary/50 bg-primary/[0.06]"
+                  : "border-line hover:border-primary/30 hover:bg-white/[0.02]"
               )}
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-subtle">حضور اليوم</span>
-                <div className="size-6 rounded-lg bg-cyan-500/15 text-cyan-400 grid place-items-center">
+                <div className="size-6 rounded-lg bg-primary/10 text-primary grid place-items-center">
                   <UserRoundCheck className="size-3.5" />
                 </div>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tabnum font-mono text-2xl font-black text-cyan-400">
+                <span className="tabnum font-mono text-2xl font-bold text-primary">
                   {telemetry.todayCheckins}
                 </span>
                 <span className="text-[11px] text-subtle">تسجيل دخول</span>
               </div>
-              <div className="mt-1 flex items-center gap-1 text-[11px] text-cyan-400/80">
+              <div className="mt-1 flex items-center gap-1 text-[11px] text-primary/80">
                 <ScanLine className="size-3" />
                 <span>إجمالي الزيارات</span>
               </div>
@@ -657,22 +653,22 @@ export function ReceptionTab() {
             <button
               type="button"
               onClick={() => navigate("/subscriptions")}
-              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 text-start backdrop-blur-md transition-all duration-200 hover:border-amber-500/50 hover:bg-white/[0.04] hover:scale-[1.01] active:scale-[0.99]"
+              className="relative overflow-hidden rounded-2xl border border-line bg-panel p-3.5 text-start transition-colors duration-150 hover:border-amber-500/40 hover:bg-white/[0.02]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-subtle">تنتهي قريباً</span>
-                <div className="size-6 rounded-lg bg-amber-500/15 text-amber-400 grid place-items-center">
+                <div className="size-6 rounded-lg bg-amber-500/10 text-amber-400 grid place-items-center">
                   <Clock className="size-3.5" />
                 </div>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tabnum font-mono text-2xl font-black text-amber-400">
+                <span className="tabnum font-mono text-2xl font-bold text-amber-400">
                   {telemetry.expiringCount}
                 </span>
                 <span className="text-[11px] text-subtle">اشتراك</span>
               </div>
               <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-400/80">
-                <Sparkles className="size-3" />
+                <Clock className="size-3" />
                 <span>تتطلب متابعة وتجديد</span>
               </div>
             </button>
@@ -681,16 +677,16 @@ export function ReceptionTab() {
             <button
               type="button"
               onClick={() => setDayPassOpen(true)}
-              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 text-start backdrop-blur-md transition-all duration-200 hover:border-yellow-500/50 hover:bg-white/[0.04] hover:scale-[1.01] active:scale-[0.99]"
+              className="relative overflow-hidden rounded-2xl border border-line bg-panel p-3.5 text-start transition-colors duration-150 hover:border-yellow-500/40 hover:bg-white/[0.02]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-subtle">تذاكر اليوم</span>
-                <div className="size-6 rounded-lg bg-yellow-500/15 text-yellow-400 grid place-items-center">
+                <div className="size-6 rounded-lg bg-yellow-500/10 text-yellow-400 grid place-items-center">
                   <Zap className="size-3.5" />
                 </div>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tabnum font-mono text-2xl font-black text-yellow-400">
+                <span className="tabnum font-mono text-2xl font-bold text-yellow-400">
                   {telemetry.dayPassesCount}
                 </span>
                 <span className="text-[11px] text-subtle">تذكرة مباعة</span>
@@ -705,16 +701,16 @@ export function ReceptionTab() {
             <button
               type="button"
               onClick={() => navigate("/debts")}
-              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 text-start backdrop-blur-md transition-all duration-200 hover:border-rose-500/50 hover:bg-white/[0.04] hover:scale-[1.01] active:scale-[0.99]"
+              className="relative overflow-hidden rounded-2xl border border-line bg-panel p-3.5 text-start transition-colors duration-150 hover:border-rose-500/40 hover:bg-white/[0.02]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-subtle">الديون المعلقة</span>
-                <div className="size-6 rounded-lg bg-rose-500/15 text-rose-400 grid place-items-center">
+                <div className="size-6 rounded-lg bg-rose-500/10 text-rose-400 grid place-items-center">
                   <CreditCard className="size-3.5" />
                 </div>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tabnum font-mono text-xl font-black text-rose-400">
+                <span className="tabnum font-mono text-xl font-bold text-rose-400">
                   {formatMinor(telemetry.pendingDebtMinor)}
                 </span>
               </div>
@@ -769,7 +765,7 @@ export function ReceptionTab() {
                     title={t("reception.cameraScanTitle")}
                     className="gap-2"
                   >
-                    <Camera className="size-4 text-neon" />
+                    <Camera className="size-4 text-primary" />
                     <span>{t("reception.cameraScanBtn")}</span>
                   </Button>
                   <Button type="submit" size="lg" disabled={looking || term.trim() === ""}>
@@ -781,7 +777,7 @@ export function ReceptionTab() {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-neon transition-opacity hover:opacity-80"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-subtle hover:text-foreground transition-colors"
                 >
                   <RotateCcw className="size-3.5" />
                   {t("reception.reset")}
@@ -901,16 +897,13 @@ export function ReceptionTab() {
             type="button"
             onClick={() => setActiveRightTab("live")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all",
+              "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-colors",
               activeRightTab === "live"
-                ? "bg-neon/15 text-neon border border-neon/30 shadow-sm"
-                : "text-subtle hover:text-ink hover:bg-white/[0.03]"
+                ? "bg-panel text-foreground border border-line shadow-xs"
+                : "text-subtle hover:text-foreground hover:bg-white/[0.03]"
             )}
           >
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-            </span>
+            <span className="size-2 rounded-full bg-emerald-500" />
             <span>المتواجدون الآن</span>
             <span className="font-mono text-[11px] font-bold px-1.5 py-0.2 rounded-full bg-black/40 border border-white/[0.08]">
               {liveOccupantsCount}
@@ -921,10 +914,10 @@ export function ReceptionTab() {
             type="button"
             onClick={() => setActiveRightTab("history")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all",
+              "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-colors",
               activeRightTab === "history"
-                ? "bg-neon/15 text-neon border border-neon/30 shadow-sm"
-                : "text-subtle hover:text-ink hover:bg-white/[0.03]"
+                ? "bg-panel text-foreground border border-line shadow-xs"
+                : "text-subtle hover:text-foreground hover:bg-white/[0.03]"
             )}
           >
             <UserRoundCheck className="size-3.5" />
@@ -1232,7 +1225,7 @@ function StatusPanel({
 }) {
   const t = useT();
   const { toast } = useToast();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const member = lookup.member!;
   const elig = lookup.eligibility;
   const valid = elig?.eligible ?? false;
@@ -1312,8 +1305,8 @@ function StatusPanel({
   return (
     <div
       className={cn(
-        "animate-pop rounded-2xl border p-5",
-        valid ? "border-neon/40 bg-neon/[0.07] shadow-glow-sm" : "border-red/40 bg-red/[0.07]",
+        "rounded-2xl border p-5",
+        valid ? "border-emerald-500/30 bg-emerald-500/[0.05]" : "border-red/40 bg-red/[0.07]",
       )}
     >
       <div className="flex flex-wrap items-center gap-3.5">
@@ -1323,7 +1316,7 @@ function StatusPanel({
               <button
                 type="button"
                 onClick={() => onPreviewPhoto(api.files.url(member.photoFileId!))}
-                className="block overflow-hidden rounded-2xl border-2 border-line/60 shadow-sm transition-transform hover:scale-105"
+                className="block overflow-hidden rounded-2xl border-2 border-line/60 shadow-sm transition-opacity hover:opacity-90"
                 title={t("members.photoPreview")}
               >
                 <img
@@ -1336,7 +1329,7 @@ function StatusPanel({
                 <button
                   type="button"
                   onClick={onTakePhoto}
-                  className="absolute -bottom-1 -left-1 grid size-6 place-items-center rounded-lg border border-line bg-surface text-subtle shadow-sm transition-colors hover:text-neon"
+                  className="absolute -bottom-1 -left-1 grid size-6 place-items-center rounded-lg border border-line bg-surface text-subtle shadow-sm transition-colors hover:text-primary"
                   title={t("members.photoChange")}
                 >
                   <Camera className="size-3" />
@@ -1348,8 +1341,8 @@ function StatusPanel({
               <span
                 aria-hidden
                 className={cn(
-                  "grid size-16 shrink-0 place-items-center rounded-2xl sm:size-20",
-                  valid ? "bg-neon/15 text-neon" : "bg-red/15 text-red",
+                  "grid size-16 place-items-center rounded-2xl sm:size-20",
+                  valid ? "bg-emerald-500/15 text-emerald-400" : "bg-red/15 text-red",
                 )}
               >
                 <UserRoundCheck className="size-8" />
@@ -1358,7 +1351,7 @@ function StatusPanel({
                 <button
                   type="button"
                   onClick={onTakePhoto}
-                  className="absolute -bottom-1 -left-1 grid size-7 place-items-center rounded-xl border border-line bg-surface text-neon shadow-sm transition-colors hover:bg-neon/10"
+                  className="absolute -bottom-1 -left-1 grid size-7 place-items-center rounded-xl border border-line bg-surface text-primary shadow-sm transition-colors hover:bg-primary/10"
                   title={t("members.takePhoto")}
                 >
                   <Camera className="size-3.5" />
@@ -1500,7 +1493,7 @@ function StatusPanel({
           <UserRound className="size-3.5" />
           {t("reception.viewProfile")}
         </Button>
-        {member.phone && (
+        {member.phone && isFeatureEnabled("featureWhatsappEnabled") && (
           <Button
             type="button"
             variant="secondary"
@@ -1527,7 +1520,7 @@ function StatusPanel({
             variant="primary"
             size="sm"
             onClick={onRenewSub}
-            className="border border-neon/40 bg-neon/15 text-neon hover:bg-neon/25"
+            className="border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
           >
             <CalendarPlus className="size-3.5" />
             {t("reception.renewSub")}
@@ -1547,7 +1540,7 @@ function StatusPanel({
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-line/60 pt-4">
-        <p className={cn("text-[13px] font-semibold", valid ? "text-neon" : "text-red")}>
+        <p className={cn("text-[13px] font-semibold", valid ? "text-emerald-400" : "text-red")}>
           {valid
             ? t("reception.validHint")
             : elig
@@ -1588,8 +1581,8 @@ function ResultBanner({
     <div
       role="alert"
       className={cn(
-        "animate-pop flex items-center gap-3 rounded-2xl border px-4 py-3.5",
-        kind === "success" && "border-neon/40 bg-neon/[0.07]",
+        "flex items-center gap-3 rounded-2xl border px-4 py-3.5",
+        kind === "success" && "border-emerald-500/30 bg-emerald-500/[0.06]",
         kind === "warning" && "border-amber/40 bg-amber/[0.07]",
         kind === "error" && "border-red/40 bg-red/[0.07]",
       )}
@@ -1598,7 +1591,7 @@ function ResultBanner({
         aria-hidden
         className={cn(
           "grid size-10 shrink-0 place-items-center rounded-xl",
-          kind === "success" && "bg-neon/15 text-neon",
+          kind === "success" && "bg-emerald-500/15 text-emerald-400",
           kind === "warning" && "bg-amber/15 text-amber",
           kind === "error" && "bg-red/15 text-red",
         )}

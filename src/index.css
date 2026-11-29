@@ -5,39 +5,42 @@
   --font-sans: "Cairo Variable", "Cairo", ui-sans-serif, system-ui, sans-serif;
 
   /* KOTB Official Dark Obsidian Surfaces (Rich Matte Black Hierarchy) */
-  --color-base: #06080d;
-  --color-surface: #080b11;
-  --color-panel: #0f1420;
-  --color-raised: #161e2e;
+  --color-base: #07090e;
+  --color-surface: #0a0d14;
+  --color-panel: #0f131c;
+  --color-raised: #151b26;
 
   /* Borders & Hairlines */
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(0, 85, 255, 0.32);
+  --color-line: rgba(255, 255, 255, 0.07);
+  --color-line-strong: rgba(255, 255, 255, 0.13);
 
   /* KOTB Official Electric Cobalt Blue (Primary Buttons & Interactive States) */
   --color-primary: #0055ff;
-  --color-primary-hover: #1e6bff;
-  --color-primary-glow: rgba(0, 85, 255, 0.38);
+  --color-primary-hover: #1b66ff;
+  --color-primary-glow: transparent;
 
   /* Accents & Semantic Status Colors */
   --color-neon: #0055ff;
-  --color-cyan: #00d2ff;
+  --color-cyan: #00aaff;
   --color-gold: #c9a24b;
   --color-amber: #f59e0b;
   --color-red: #ef4444;
   --color-emerald: #10b981;
+  --color-violet: #8b5cf6;
   --color-neon-ink: #ffffff;
 
   /* Typography Hierarchy */
   --color-ink: #ffffff;
+  --color-foreground: #ffffff;
   --color-subtle: #94a3b8;
+  --color-muted: #64748b;
   --color-faint: #8b9cb3;
 
-  /* Elevation & Cobalt Glow Shadows */
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.65), 0 12px 28px -12px rgba(0, 0, 0, 0.85);
-  --shadow-pop: 0 4px 20px rgba(0, 0, 0, 0.75), 0 24px 48px -16px rgba(0, 0, 0, 0.9);
-  --shadow-glow-sm: 0 0 16px rgba(0, 85, 255, 0.35);
-  --shadow-glow: 0 0 0 1px rgba(0, 85, 255, 0.45), 0 0 28px rgba(0, 85, 255, 0.28);
+  /* Elevation & Clean Neutral Shadows (No Neon Bleed) */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.5), 0 16px 36px -12px rgba(0, 0, 0, 0.75);
+  --shadow-glow-sm: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-glow: 0 0 0 1px rgba(255, 255, 255, 0.1);
 
   --animate-fade-up: fade-up 0.4s cubic-bezier(0.21, 0.65, 0.36, 1) both;
   --animate-fade-in: fade-in 0.25s ease both;
@@ -73,8 +76,8 @@
   50% { opacity: 1; }
 }
 @keyframes pulse-dot {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(57, 255, 136, 0.45); }
-  70% { box-shadow: 0 0 0 6px rgba(57, 255, 136, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45); }
+  70% { box-shadow: 0 0 0 6px rgb(16 185 129 / 0); }
 }
 @keyframes sweep {
   0% { top: 8%; opacity: 0; }
@@ -104,11 +107,24 @@
 
 :root {
   color-scheme: dark;
+  accent-color: var(--color-primary);
+  --primary-rgb: 0, 85, 255;
+  --in-oklab: ;
+  --in-oklch: ;
   --z-sticky: 100;
   --z-dropdown: 300;
   --z-tooltip: 400;
   --z-modal: 500;
   --z-toast: 600;
+  scrollbar-color: #243044 transparent;
+  scrollbar-width: thin;
+}
+
+@supports (linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
 }
 
 @layer base {
@@ -127,6 +143,7 @@
   body {
     @apply bg-base font-sans text-ink antialiased;
     text-rendering: optimizeLegibility;
+    letter-spacing: 0;
   }
 
   ::selection {
@@ -140,20 +157,65 @@
     border-radius: 6px;
   }
 
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: #161e2e;
-    border-radius: 8px;
-    border: 2px solid var(--color-base);
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #161e2e;
+      border-radius: 8px;
+      border: 2px solid var(--color-base);
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
   }
 }
 
 @utility tabnum {
   font-variant-numeric: tabular-nums;
+}
+
+@utility visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  *,
+  ::before,
+  ::after {
+    border-color: CanvasText;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  dialog {
+    border: 1px solid ButtonBorder;
+  }
 }

@@ -228,8 +228,8 @@ export function TrainerAttendancePage() {
           type="button"
           onClick={() => setStatusFilter("all")}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            statusFilter === "all" ? "ring-2 ring-cyan shadow-md shadow-cyan/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            statusFilter === "all" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -243,8 +243,8 @@ export function TrainerAttendancePage() {
           type="button"
           onClick={() => setStatusFilter("present")}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            statusFilter === "present" ? "ring-2 ring-emerald shadow-md shadow-emerald/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            statusFilter === "present" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -258,8 +258,8 @@ export function TrainerAttendancePage() {
           type="button"
           onClick={() => setStatusFilter("present_now")}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            statusFilter === "present_now" ? "ring-2 ring-amber shadow-md shadow-amber/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            statusFilter === "present_now" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -273,8 +273,8 @@ export function TrainerAttendancePage() {
           type="button"
           onClick={() => setStatusFilter("absent")}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            statusFilter === "absent" ? "ring-2 ring-red shadow-md shadow-red/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            statusFilter === "absent" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -286,15 +286,15 @@ export function TrainerAttendancePage() {
         </button>
       </div>
 
-      {/* Filters & Glass Capsule Status Pills */}
+      {/* Filters & Status Pills */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-panel-border/50 bg-panel/60 p-1.5 backdrop-blur-md shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
           {[
             { value: "all", label: "جميع السجلات", count: items.length },
-            { value: "present_now", label: "متواجدون الآن 🟢", count: summary.currentlyPresent },
-            { value: "present", label: "حاضرون في الموعد ✓", count: items.filter((i) => i.status === "present").length },
-            { value: "late", label: "متأخرون ⚠️", count: items.filter((i) => i.status === "late").length },
-            { value: "absent", label: "غياب ✕", count: summary.absentToday },
+            { value: "present_now", label: "متواجدون الآن", count: summary.currentlyPresent },
+            { value: "present", label: "حاضرون في الموعد", count: items.filter((i) => i.status === "present").length },
+            { value: "late", label: "متأخرون", count: items.filter((i) => i.status === "late").length },
+            { value: "absent", label: "غياب", count: summary.absentToday },
           ].map((pill) => {
             const isActive = statusFilter === pill.value;
             return (
@@ -303,17 +303,17 @@ export function TrainerAttendancePage() {
                 type="button"
                 onClick={() => setStatusFilter(pill.value as any)}
                 className={cn(
-                  "group relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200",
+                  "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
                   isActive
-                    ? "border border-primary bg-primary/20 text-white shadow-[0_0_12px_rgba(var(--primary-rgb),0.3)]"
-                    : "border border-panel-border/40 bg-surface/50 text-subtle hover:text-white hover:bg-surface/80",
+                    ? "border border-line bg-panel text-white shadow-xs"
+                    : "border border-transparent text-subtle hover:text-white hover:bg-panel/50",
                 )}
               >
                 <span>{pill.label}</span>
                 <span
                   className={cn(
-                    "rounded-full px-1.5 py-0.2 text-[10px] font-mono",
-                    isActive ? "bg-primary text-black font-bold" : "bg-surface-2 text-subtle",
+                    "rounded px-1.5 py-0.5 text-[10px] font-mono",
+                    isActive ? "bg-surface-elevated text-white font-medium" : "bg-surface-elevated text-subtle",
                   )}
                 >
                   {pill.count}

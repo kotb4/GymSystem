@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { useT } from "@/i18n";
 
 export interface Column<T> {
   key: string;
@@ -14,6 +15,7 @@ export interface DataTableProps<T> {
   data: T[];
   rowKey: (row: T) => string;
   className?: string;
+  ariaLabel?: string;
   /** Row to emphasise and scroll into view (e.g. a reference-number lookup hit). */
   highlightRowKey?: string | null;
 }
@@ -25,8 +27,10 @@ export function DataTable<T>({
   data,
   rowKey,
   className,
+  ariaLabel,
   highlightRowKey,
 }: DataTableProps<T>) {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollStart, setCanScrollStart] = useState(false);
   const [canScrollEnd, setCanScrollEnd] = useState(false);
@@ -78,20 +82,20 @@ export function DataTable<T>({
 
   return (
     <div className={cn("relative w-full overflow-hidden rounded-xl border border-line/60 bg-panel/30", className)}>
-      {/* Scroll indicator - Start (Right in RTL) */}
+      {/* Scroll indicator - Start */}
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-y-0 end-0 z-20 w-6 bg-gradient-to-l from-panel/90 to-transparent transition-opacity duration-200",
+          "pointer-events-none absolute inset-y-0 start-0 z-20 w-6 rtl:bg-gradient-to-l ltr:bg-gradient-to-r from-panel/90 to-transparent transition-opacity duration-200",
           canScrollStart ? "opacity-100" : "opacity-0"
         )}
       />
 
-      {/* Scroll indicator - End (Left in RTL) */}
+      {/* Scroll indicator - End */}
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-y-0 start-0 z-20 w-6 bg-gradient-to-r from-panel/90 to-transparent transition-opacity duration-200",
+          "pointer-events-none absolute inset-y-0 end-0 z-20 w-6 rtl:bg-gradient-to-r ltr:bg-gradient-to-l from-panel/90 to-transparent transition-opacity duration-200",
           canScrollEnd ? "opacity-100" : "opacity-0"
         )}
       />
@@ -100,7 +104,7 @@ export function DataTable<T>({
         ref={scrollRef}
         tabIndex={0}
         role="region"
-        aria-label="جدول البيانات"
+        aria-label={ariaLabel ?? t("common.dataTable")}
         className="w-full overflow-x-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-neon/40 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]"
       >
         <table className="w-full min-w-max text-sm">
@@ -111,7 +115,7 @@ export function DataTable<T>({
                   key={col.key}
                   scope="col"
                   className={cn(
-                    "whitespace-nowrap px-4.5 py-3.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400",
+                    "whitespace-nowrap px-4.5 py-3.5 text-xs font-extrabold text-slate-300",
                     ALIGN[col.align ?? "start"]
                   )}
                 >

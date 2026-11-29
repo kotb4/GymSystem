@@ -44,16 +44,7 @@ export function Modal({ open, onClose, title, children, footer, widthClass }: Mo
       dialog.focus();
     }
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
       if (dialog && dialog.open && typeof dialog.close === "function") {
         try {
@@ -99,7 +90,7 @@ export function Modal({ open, onClose, title, children, footer, widthClass }: Mo
       aria-modal="true"
       {...({ closedby: "any" } as any)}
       className={cn(
-        "fixed inset-0 m-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-raised p-0 text-foreground shadow-pop outline-none animate-pop",
+        "fixed inset-0 m-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-raised p-0 text-ink shadow-pop outline-none animate-pop",
         "backdrop:bg-black/65 backdrop:backdrop-blur-sm backdrop:animate-fade-in",
         "[overscroll-behavior:contain]",
         widthClass
@@ -108,7 +99,7 @@ export function Modal({ open, onClose, title, children, footer, widthClass }: Mo
     >
       {title && (
         <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
-          <h2 id={titleId} className="text-base font-bold text-foreground">
+          <h2 id={titleId} className="text-base font-bold text-ink">
             {title}
           </h2>
           <IconButton label={t("common.close")} onClick={onClose}>

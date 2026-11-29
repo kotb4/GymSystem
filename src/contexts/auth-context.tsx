@@ -156,13 +156,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isFeatureEnabled = useCallback(
     (flag: string): boolean => {
-      if (user?.isDeveloper) return true;
       if (flag in featureFlags) {
         return Boolean(featureFlags[flag]);
       }
       return true;
     },
-    [user, featureFlags]
+    [featureFlags]
   );
 
   const value = useMemo<AuthContextValue>(

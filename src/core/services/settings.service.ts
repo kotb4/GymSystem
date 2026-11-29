@@ -664,6 +664,7 @@ export interface WhatsAppConfig {
 export function getWhatsAppConfig(db: Db): WhatsAppConfig {
   return {
     enabled:
+      (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0" &&
       toBool(readSetting(db, SETTING_KEYS.whatsappEnabled), false) &&
       (readSetting(db, SETTING_KEYS.whatsappApiUrl) ?? "") !== "",
     apiUrl: readSetting(db, SETTING_KEYS.whatsappApiUrl) ?? "",
@@ -810,6 +811,7 @@ export function getMessagesCooldownDays(db: Db): number {
 }
 
 export function isWhatsappBotEnabled(db: Db): boolean {
+  if ((readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") === "0") return false;
   return (readSetting(db, SETTING_KEYS.whatsappBotEnabled) ?? "1") === "1";
 }
 

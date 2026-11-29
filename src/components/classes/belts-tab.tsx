@@ -88,9 +88,10 @@ const DISCIPLINES_OPTIONS = [
 
 export function BeltsTab() {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const canManage = hasPermission("classes.manage");
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
 
   const [items, setItems] = useState<MemberBeltGradingWithMember[]>([]);
   const [loading, setLoading] = useState(false);
@@ -376,7 +377,7 @@ export function BeltsTab() {
                     <span>عرض الشهادة</span>
                   </Button>
 
-                  {waUrl && (
+                  {waUrl && whatsappFeatureEnabled && (
                     <a
                       href={waUrl}
                       target="_blank"

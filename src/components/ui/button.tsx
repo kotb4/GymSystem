@@ -12,13 +12,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS = {
   primary:
-    "bg-primary text-white font-bold hover:bg-primary-hover active:bg-[#0044CC] active:scale-[0.98] shadow-glow-sm border border-[#1E6BFF]/40 focus-visible:ring-primary/60",
+    "bg-primary text-white font-medium hover:bg-primary-hover active:bg-[#0044cc] border border-white/10 focus-visible:ring-primary/60",
   secondary:
-    "bg-raised border border-line text-ink hover:bg-[#1E293B] hover:border-primary/40 active:scale-[0.98] focus-visible:ring-primary/50",
+    "bg-raised border border-line text-ink hover:bg-white/[0.06] hover:border-line-strong focus-visible:ring-primary/50",
   ghost:
-    "text-subtle hover:text-ink hover:bg-[#161E2E] active:scale-[0.98] focus-visible:ring-primary/50",
+    "text-subtle hover:text-ink hover:bg-white/[0.05] focus-visible:ring-primary/50",
   danger:
-    "bg-red/15 border border-red/30 text-red hover:bg-red/25 active:scale-[0.98] focus-visible:ring-red/50",
+    "bg-red/15 border border-red/30 text-red hover:bg-red/25 focus-visible:ring-red/50",
 } as const;
 
 const SIZES = {

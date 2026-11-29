@@ -403,7 +403,7 @@ export function DeveloperPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Title with KOTB Identity */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#0055FF]/40 bg-gradient-to-r from-[#0055FF]/15 via-surface to-[#00D2FF]/10 p-6 shadow-glow-sm">
+      <div className="relative overflow-hidden rounded-xl border border-line bg-panel p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <img
@@ -1054,6 +1054,16 @@ export function DeveloperPage() {
                     onCheckedChange={(val) => void handleToggleFeatureFlag("featureClassesEnabled", val)}
                   />
                 </div>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold text-ink">{t("developer.flagInbodyTitle")}</p>
+                    <p className="text-xs text-subtle">{t("developer.flagInbodyDesc")}</p>
+                  </div>
+                  <Checkbox
+                    checked={featureFlags?.featureInbodyEnabled ?? true}
+                    onCheckedChange={(val) => void handleToggleFeatureFlag("featureInbodyEnabled", val)}
+                  />
+                </div>
               </div>
 
               {/* Marketing & CRM */}
@@ -1348,8 +1358,8 @@ export function DeveloperPage() {
                 onClick={() => setGraceDaysChoice(d)}
                 className={`rounded-xl border p-3 text-center transition-all ${
                   graceDaysChoice === d
-                    ? "border-neon bg-neon/15 font-bold text-neon shadow-glow-sm"
-                    : "border-line bg-base hover:bg-white/5 text-ink"
+                    ? "border-primary bg-primary/10 font-medium text-white"
+                    : "border-line bg-surface hover:bg-surface-elevated text-white"
                 }`}
               >
                 +{d} {t("common.days")}

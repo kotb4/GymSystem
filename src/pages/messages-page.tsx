@@ -611,38 +611,38 @@ export function MessagesPage() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             {/* Title & Connection Status */}
             <div className="flex items-center gap-3.5">
-              <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-glow-sm">
-                <MessageSquare className="size-6" />
+              <div className="p-2.5 rounded-xl bg-surface text-subtle border border-line">
+                <MessageSquare className="size-6 text-primary" />
               </div>
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="text-lg font-black text-ink tracking-tight">مركز عمليات ورسائل الواتساب</h1>
+                  <h1 className="text-lg font-semibold text-white tracking-tight">مركز عمليات ورسائل الواتساب</h1>
                   <span
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold border",
+                      "flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border",
                       gatewayRunning && gatewayPaired
-                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                         : gatewayRunning && !gatewayPaired
-                        ? "bg-amber/15 border-amber/30 text-amber"
-                        : "bg-red/15 border-red/30 text-red"
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                        : "bg-surface border-line text-subtle"
                     )}
                   >
                     <span
                       className={cn(
                         "size-2 rounded-full",
                         gatewayRunning && gatewayPaired
-                          ? "bg-emerald-400 animate-pulse"
+                          ? "bg-emerald-400"
                           : gatewayRunning
-                          ? "bg-amber"
-                          : "bg-red"
+                          ? "bg-amber-400"
+                          : "bg-muted"
                       )}
                     />
                     <span>
                       {gatewayRunning && gatewayPaired
-                        ? "متصل ومقترن بالهاتف ✓"
+                        ? "متصل ومقترن بالهاتف"
                         : gatewayRunning && !gatewayPaired
-                        ? "بحاجة لمسح QR 📱"
-                        : "البوابة غير مشغلة 🔴"}
+                        ? "بحاجة لمسح QR"
+                        : "البوابة غير مشغلة"}
                     </span>
                   </span>
                 </div>
@@ -659,10 +659,10 @@ export function MessagesPage() {
                 variant="secondary"
                 size="sm"
                 onClick={openWhatsAppWeb}
-                className="flex items-center gap-1.5 text-xs font-bold"
+                className="flex items-center gap-1.5 text-xs font-medium"
               >
-                <ExternalLink className="size-3.5 text-neon" />
-                <span>فتح WhatsApp Web ↗</span>
+                <ExternalLink className="size-3.5" />
+                <span>فتح WhatsApp Web</span>
               </Button>
 
               <Button
@@ -670,7 +670,7 @@ export function MessagesPage() {
                 variant={gatewayPaired ? "secondary" : "primary"}
                 size="sm"
                 onClick={() => setPairModalOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm"
+                className="flex items-center gap-1.5 text-xs font-medium"
               >
                 <QrCode className="size-3.5" />
                 <span>{gatewayPaired ? "إعادة ربط الـ QR" : "ربط واتساب بالهاتف (QR)"}</span>
@@ -770,10 +770,10 @@ export function MessagesPage() {
                   );
                 }}
                 className={cn(
-                  "flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all select-none",
+                  "flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition-colors select-none",
                   isActive
-                    ? "bg-primary text-white shadow-glow-sm ring-1 ring-primary/50"
-                    : "text-subtle hover:text-ink hover:bg-surface/80"
+                    ? "bg-primary text-white"
+                    : "text-subtle hover:text-white hover:bg-surface/80"
                 )}
               >
                 <Icon className={cn("size-4 shrink-0", isActive ? "text-white" : "text-subtle")} />
@@ -821,7 +821,7 @@ export function MessagesPage() {
                       setBatchSegment("leads");
                       setBatchModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm self-start lg:self-auto shrink-0"
+                    className="flex items-center gap-1.5 text-xs font-medium self-start lg:self-auto shrink-0"
                   >
                     <Send className="size-3.5" />
                     <span>إرسال العرض لجميع المهتمين ({filteredLeads.length})</span>
@@ -949,7 +949,7 @@ export function MessagesPage() {
                       setBatchSegment("absent");
                       setBatchModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm self-start lg:self-auto shrink-0"
+                    className="flex items-center gap-1.5 text-xs font-medium self-start lg:self-auto shrink-0"
                   >
                     <Send className="size-3.5" />
                     <span>إرسال تحفيز لجميع الغائبين ({filteredAbsent.length})</span>
@@ -1073,10 +1073,10 @@ export function MessagesPage() {
               type="button"
               onClick={() => setExpiredFilter("expiring_soon")}
               className={cn(
-                "rounded-xl px-4 py-2 text-xs font-bold transition-all border",
+                "rounded-xl px-4 py-2 text-xs font-medium transition-colors border",
                 expiredFilter === "expiring_soon"
-                  ? "bg-primary text-white border-primary shadow-glow-sm"
-                  : "bg-surface border-line text-subtle hover:text-ink"
+                  ? "bg-primary text-white border-primary"
+                  : "bg-surface border-line text-subtle hover:text-white"
               )}
             >
               قاربت على الانتهاء للتجديد ({expiryRecipients.length})
@@ -1085,10 +1085,10 @@ export function MessagesPage() {
               type="button"
               onClick={() => setExpiredFilter("already_expired")}
               className={cn(
-                "rounded-xl px-4 py-2 text-xs font-bold transition-all border",
+                "rounded-xl px-4 py-2 text-xs font-medium transition-colors border",
                 expiredFilter === "already_expired"
-                  ? "bg-primary text-white border-primary shadow-glow-sm"
-                  : "bg-surface border-line text-subtle hover:text-ink"
+                  ? "bg-primary text-white border-primary"
+                  : "bg-surface border-line text-subtle hover:text-white"
               )}
             >
               انتهت بالفعل ومنقطعون ({expiredMembers.length})
@@ -1117,7 +1117,7 @@ export function MessagesPage() {
                       setBatchSegment("expiry");
                       setBatchModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm self-start lg:self-auto shrink-0"
+                    className="flex items-center gap-1.5 text-xs font-medium self-start lg:self-auto shrink-0"
                   >
                     <Send className="size-3.5" />
                     <span>إرسال تذكير التجديد للجميع</span>
@@ -1327,7 +1327,7 @@ export function MessagesPage() {
                       setBatchSegment("birthday");
                       setBatchModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm self-start lg:self-auto shrink-0"
+                    className="flex items-center gap-1.5 text-xs font-medium self-start lg:self-auto shrink-0"
                   >
                     <Send className="size-3.5" />
                     <span>إرسال تهنئة لجميع المحتفلين ({birthdayRecipients.length})</span>
@@ -1451,7 +1451,7 @@ export function MessagesPage() {
                       loading={savingConfig}
                       disabled={savingConfig}
                       onClick={() => void handleSaveAllConfig()}
-                      className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm"
+                      className="flex items-center gap-1.5 text-xs font-medium"
                     >
                       <Check className="size-3.5" />
                       <span>حفظ كافة القوالب</span>
@@ -1587,8 +1587,8 @@ export function MessagesPage() {
                         className={cn(
                           "px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all",
                           historyFilter === f
-                            ? "bg-primary text-black shadow-glow-sm"
-                            : "text-subtle hover:text-ink"
+                            ? "bg-panel text-white border border-line shadow-xs font-medium"
+                            : "text-subtle hover:text-white"
                         )}
                       >
                         {f === "all" ? "الكل" : f === "card" ? "بطاقات QR" : f === "campaign" ? "حملات" : "فشل الإرسال"}
@@ -1833,7 +1833,7 @@ export function MessagesPage() {
                   loading={sendingSingle}
                   disabled={sendingSingle || !composeRecipient.phone}
                   onClick={() => void handleSendSingle()}
-                  className="flex items-center gap-1.5 font-bold shadow-glow-sm"
+                  className="flex items-center gap-1.5 font-medium"
                 >
                   <Send className="size-3.5" />
                   <span>إرسال عبر واتساب</span>

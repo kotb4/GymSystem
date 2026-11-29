@@ -8,6 +8,7 @@ import {
   Building2,
 } from "lucide-react";
 import { useT } from "@/i18n";
+import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/components/ui/toast";
 import { api, type SyncStatus, type RegisteredBranch } from "@/api";
 import { cn } from "@/utils/cn";
@@ -16,12 +17,18 @@ import { Dropdown } from "@/components/ui/dropdown";
 
 export function SyncStatusIndicator() {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
+  const multibranchEnabled = isFeatureEnabled("featureMultibranchEnabled");
   const { toast } = useToast();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [branches, setBranches] = useState<RegisteredBranch[]>([]);
   const [syncing, setSyncing] = useState(false);
 
   const fetchStatus = async () => {
+    if (!multibranchEnabled) {
+      setStatus(null);
+      return;
+    }
     try {
       const st = await api.sync.getStatus();
       setStatus(st);
@@ -35,12 +42,16 @@ export function SyncStatusIndicator() {
   };
 
   useEffect(() => {
+    if (!multibranchEnabled) {
+      setStatus(null);
+      return;
+    }
     void fetchStatus();
     const timer = setInterval(() => {
       void fetchStatus();
     }, 10_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [multibranchEnabled]);
 
   const handleManualSync = async () => {
     if (syncing) return;
@@ -66,7 +77,7 @@ export function SyncStatusIndicator() {
     }
   };
 
-  if (!status) return null;
+  if (!multibranchEnabled || !status) return null;
 
   const isPrimary = status.branchRole === "primary";
   const isOffline = status.state === "offline" || !!status.lastError;

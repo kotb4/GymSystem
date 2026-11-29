@@ -58,19 +58,19 @@ import { PageHeader } from "@/components/ui/page-header";
 
 const FILTER_PILLS = [
   { value: "all", label: "الكل" },
-  { value: "active", label: "🟢 النشطة" },
-  { value: "expiring", label: "⚠️ أوشكت على الانتهاء" },
-  { value: "frozen", label: "❄️ المجمدة" },
-  { value: "unpaid", label: "💰 عليها متبقي" },
-  { value: "expired", label: "🔴 المنتهية" },
-  { value: "upcoming", label: "📅 تبدأ قريباً" },
-  { value: "cancelled", label: "🚫 الملغاة" },
+  { value: "active", label: "النشطة" },
+  { value: "expiring", label: "أوشكت على الانتهاء" },
+  { value: "frozen", label: "المجمدة" },
+  { value: "unpaid", label: "عليها متبقي" },
+  { value: "expired", label: "المنتهية" },
+  { value: "upcoming", label: "تبدأ قريباً" },
+  { value: "cancelled", label: "الملغاة" },
 ] as const;
 
 export function SubscriptionsPage() {
   const t = useT();
   const navigate = useNavigate();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -368,12 +368,12 @@ export function SubscriptionsPage() {
           <span className="font-semibold block text-sm">{row.planName}</span>
           <span className="inline-block mt-0.5">
             {row.planCategory === "academy" ? (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                🥋 أكاديمية
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                أكاديمية
               </span>
             ) : (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
-                🏋️‍♂️ صالة جيم
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                صالة جيم
               </span>
             )}
           </span>
@@ -633,7 +633,7 @@ export function SubscriptionsPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {hasPermission("subscriptions.edit") && tab === "subs" && (
+            {hasPermission("subscriptions.edit") && isFeatureEnabled("featureWhatsappEnabled") && tab === "subs" && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -646,7 +646,7 @@ export function SubscriptionsPage() {
             {hasPermission("plans.create") && tab === "plans" && (
               <Button
                 size="sm"
-                className="bg-primary text-white font-bold shadow-glow-sm"
+                className="bg-primary text-white font-bold"
                 onClick={() => {
                   setEditPlan(null);
                   setPlanModalOpen(true);
@@ -660,7 +660,7 @@ export function SubscriptionsPage() {
               <Button
                 size="sm"
                 onClick={() => setSubModalOpen(true)}
-                className="bg-primary text-white font-bold shadow-glow-sm"
+                className="bg-primary text-white font-bold"
               >
                 <CalendarPlus className="size-4" />
                 <span>{t("subs.addSubscription")}</span>
@@ -674,8 +674,8 @@ export function SubscriptionsPage() {
       <div className="flex items-center justify-between">
         <Tabs
           items={[
-            { value: "subs", label: "📋 سجل الاشتراكات" },
-            { value: "plans", label: "🏷️ باقات وخطط الأسعار" },
+            { value: "subs", label: "سجل الاشتراكات" },
+            { value: "plans", label: "باقات وخطط الأسعار" },
           ]}
           value={tab}
           onChange={(v) => setTab(v as "subs" | "plans")}
@@ -692,71 +692,71 @@ export function SubscriptionsPage() {
               <button
                 type="button"
                 onClick={() => setEffective("active")}
-                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all ${
+                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors ${
                   effective === "active"
-                    ? "border-emerald/60 bg-emerald/10 shadow-lg shadow-emerald/5"
-                    : "border-line bg-surface hover:border-emerald/30 hover:bg-emerald/5"
+                    ? "border-emerald-500/50 bg-emerald-500/[0.06]"
+                    : "border-line bg-surface hover:border-emerald-500/30 hover:bg-emerald-500/[0.02]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-subtle">
                   <span className="font-semibold">الاشتراكات النشطة</span>
-                  <CheckCircle2 className="size-4 text-emerald" />
+                  <CheckCircle2 className="size-4 text-emerald-400" />
                 </div>
-                <p className="text-2xl font-black tabnum text-ink">{formatNumber(stats.activeCount)}</p>
-                <span className="text-[11px] text-emerald font-medium">عضو يتدرب حالياً</span>
+                <p className="text-2xl font-bold tabnum text-ink">{formatNumber(stats.activeCount)}</p>
+                <span className="text-[11px] text-emerald-400 font-medium">عضو يتدرب حالياً</span>
               </button>
 
               {/* Expiring Soon */}
               <button
                 type="button"
                 onClick={() => setEffective("expiring")}
-                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all ${
+                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors ${
                   effective === "expiring"
-                    ? "border-amber/60 bg-amber/10 shadow-lg shadow-amber/5"
-                    : "border-line bg-surface hover:border-amber/30 hover:bg-amber/5"
+                    ? "border-amber-500/50 bg-amber-500/[0.06]"
+                    : "border-line bg-surface hover:border-amber-500/30 hover:bg-amber-500/[0.02]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-subtle">
                   <span className="font-semibold">توشك على الانتهاء</span>
-                  <AlertCircle className="size-4 text-amber" />
+                  <AlertCircle className="size-4 text-amber-400" />
                 </div>
-                <p className="text-2xl font-black tabnum text-amber">{formatNumber(stats.expiringCount)}</p>
-                <span className="text-[11px] text-amber font-medium">خلال 7 أيام للمتابعة</span>
+                <p className="text-2xl font-bold tabnum text-amber-400">{formatNumber(stats.expiringCount)}</p>
+                <span className="text-[11px] text-amber-400 font-medium">خلال 7 أيام للمتابعة</span>
               </button>
 
               {/* Frozen Subs */}
               <button
                 type="button"
                 onClick={() => setEffective("frozen")}
-                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all ${
+                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors ${
                   effective === "frozen"
-                    ? "border-cyan/60 bg-cyan/10 shadow-lg shadow-cyan/5"
-                    : "border-line bg-surface hover:border-cyan/30 hover:bg-cyan/5"
+                    ? "border-primary/50 bg-primary/[0.06]"
+                    : "border-line bg-surface hover:border-primary/30 hover:bg-primary/[0.02]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-subtle">
                   <span className="font-semibold">الاشتراكات المجمدة</span>
-                  <Snowflake className="size-4 text-cyan" />
+                  <Snowflake className="size-4 text-primary" />
                 </div>
-                <p className="text-2xl font-black tabnum text-cyan">{formatNumber(stats.frozenCount)}</p>
-                <span className="text-[11px] text-cyan font-medium">تجميد عضوية مؤقت</span>
+                <p className="text-2xl font-bold tabnum text-primary">{formatNumber(stats.frozenCount)}</p>
+                <span className="text-[11px] text-primary font-medium">تجميد عضوية مؤقت</span>
               </button>
 
               {/* Unpaid Dues */}
               <button
                 type="button"
                 onClick={() => setEffective("unpaid")}
-                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all ${
+                className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-colors ${
                   effective === "unpaid"
-                    ? "border-amber-500/60 bg-amber-500/10 shadow-lg shadow-amber-500/5"
-                    : "border-line bg-surface hover:border-amber-500/30 hover:bg-amber-500/5"
+                    ? "border-amber-500/50 bg-amber-500/[0.06]"
+                    : "border-line bg-surface hover:border-amber-500/30 hover:bg-amber-500/[0.02]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-subtle">
                   <span className="font-semibold">مستحقات ومتبقي مالي</span>
                   <DollarSign className="size-4 text-amber-400" />
                 </div>
-                <p className="text-xl font-black tabnum text-amber-400 truncate">
+                <p className="text-xl font-bold tabnum text-amber-400 truncate">
                   {formatMinor(stats.unpaidDuesMinor)}
                 </p>
                 <span className="text-[11px] text-subtle font-medium">
@@ -1167,22 +1167,22 @@ function PlansGrid({
                 onClick={() => setCategoryFilter("gym")}
                 className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
                   categoryFilter === "gym"
-                    ? "bg-cyan-500 text-black shadow-sm"
+                    ? "bg-primary text-white shadow-xs"
                     : "text-subtle hover:text-ink"
                 }`}
               >
-                🏋️‍♂️ صالة الجيم ({gymPlans.length})
+                صالة الجيم ({gymPlans.length})
               </button>
               <button
                 type="button"
                 onClick={() => setCategoryFilter("academy")}
                 className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
                   categoryFilter === "academy"
-                    ? "bg-amber-500 text-black shadow-sm"
+                    ? "bg-amber-500 text-black shadow-xs"
                     : "text-subtle hover:text-ink"
                 }`}
               >
-                🥋 باقات الأكاديميات ({academyPlans.length})
+                باقات الأكاديميات ({academyPlans.length})
               </button>
             </div>
             {canCreate && (
@@ -1207,10 +1207,10 @@ function PlansGrid({
             return (
               <div
                 key={plan.id}
-                className={`group relative flex flex-col justify-between rounded-2xl border p-4.5 transition-all hover:shadow-lg ${
+                className={`group relative flex flex-col justify-between rounded-2xl border p-4.5 transition-colors ${
                   isAcademy
-                    ? "border-amber-500/30 bg-amber-500/[0.02] hover:border-amber-500/60"
-                    : "border-line bg-surface hover:border-cyan-500/50"
+                    ? "border-amber-500/30 bg-amber-500/[0.02] hover:border-amber-500/50"
+                    : "border-line bg-panel hover:border-line-strong"
                 }`}
               >
                 <div>
@@ -1218,17 +1218,17 @@ function PlansGrid({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {isAcademy ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 border border-amber-500/30">
-                          🥋 أكاديمية / حصص
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 border border-amber-500/20">
+                          أكاديمية / حصص
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-300 border border-cyan-500/30">
-                          🏋️‍♂️ جيم وصالة
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary border border-primary/20">
+                          جيم وصالة
                         </span>
                       )}
                       {isSessions && plan.sessionsCount != null && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold text-purple-300 border border-purple-500/30">
-                          🎟️ {plan.sessionsCount} حصة
+                        <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-bold text-slate-300 border border-line">
+                          {plan.sessionsCount} حصة
                         </span>
                       )}
                     </div>

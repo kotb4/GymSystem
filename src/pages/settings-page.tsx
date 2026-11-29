@@ -6,7 +6,6 @@ import {
   MessageSquare,
   Network,
   ShieldCheck,
-  Sparkles,
   Upload,
   Trash2,
   Clock,
@@ -81,11 +80,21 @@ const CURRENCY_OPTIONS: SelectOption[] = [
 export function SettingsPage() {
   const t = useT();
   const { status: licStatus } = useLicense();
+  const { isFeatureEnabled } = useAuth();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
+  const multibranchFeatureEnabled = isFeatureEnabled("featureMultibranchEnabled");
   const [tab, setTab] = useState<SettingsTab>("general");
+
+  useEffect(() => {
+    if ((tab === "whatsapp" && !whatsappFeatureEnabled) || (tab === "network" && !multibranchFeatureEnabled)) {
+      setTab("general");
+    }
+  }, [tab, whatsappFeatureEnabled, multibranchFeatureEnabled]);
   const [whatsappOnline, setWhatsappOnline] = useState<boolean | null>(null);
 
   // Poll lightweight status on mount for tab badges
   useEffect(() => {
+    if (!whatsappFeatureEnabled) { setWhatsappOnline(null); return; }
     let alive = true;
     api.gateway
       .health("http://127.0.0.1:8891")
@@ -99,7 +108,7 @@ export function SettingsPage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [whatsappFeatureEnabled]);
 
   const licenseActive = Boolean(licStatus && !licStatus.readOnly && !licStatus.needsActivation);
 
@@ -122,24 +131,28 @@ export function SettingsPage() {
       icon: Receipt,
       subtitle: "الفواتير والمطبوعات",
     },
-    {
-      id: "whatsapp" as SettingsTab,
-      label: t("settings.whatsappTab"),
-      icon: MessageSquare,
-      subtitle: "البوابة والإرسال التلقائي",
-      statusDot:
-        whatsappOnline === true
-          ? "bg-emerald-400"
-          : whatsappOnline === false
-          ? "bg-faint"
-          : undefined,
-    },
-    {
+    ...(whatsappFeatureEnabled
+      ? [
+          {
+            id: "whatsapp" as SettingsTab,
+            label: t("settings.whatsappTab"),
+            icon: MessageSquare,
+            subtitle: "البوابة والإرسال التلقائي",
+            statusDot:
+              whatsappOnline === true
+                ? "bg-emerald-400"
+                : whatsappOnline === false
+                ? "bg-faint"
+                : undefined,
+          },
+        ]
+      : []),
+    ...(multibranchFeatureEnabled ? [{
       id: "network" as SettingsTab,
       label: t("settings.networkTab"),
       icon: Network,
       subtitle: "المزامنة والوصول السحابي",
-    },
+    },] : []),
     {
       id: "backups" as SettingsTab,
       label: t("settings.securityAndBackupsTab"),
@@ -149,7 +162,7 @@ export function SettingsPage() {
     {
       id: "license" as SettingsTab,
       label: t("settings.licenseTab"),
-      icon: Sparkles,
+      icon: KeyRound,
       subtitle: "الترخيص ومعلومات النظام",
       badge: licenseActive ? "نشط" : undefined,
     },
@@ -181,21 +194,20 @@ export function SettingsPage() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "relative flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all select-none",
+                  "relative flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-xs font-medium transition-colors select-none",
                   isActive
-                    ? "bg-primary text-white shadow-glow-sm ring-1 ring-primary/50"
-                    : "text-subtle hover:text-ink hover:bg-surface/80"
+                    ? "bg-primary text-white"
+                    : "text-subtle hover:text-white hover:bg-surface/80"
                 )}
               >
                 <Icon className={cn("size-4 shrink-0", isActive ? "text-white" : "text-subtle")} />
-                <span className="tracking-wide">{item.label}</span>
+                <span>{item.label}</span>
 
                 {item.statusDot && (
                   <span
                     className={cn(
                       "size-2 rounded-full",
-                      item.statusDot,
-                      item.statusDot.includes("emerald") && "animate-pulse"
+                      item.statusDot
                     )}
                   />
                 )}
@@ -671,7 +683,7 @@ function GeneralTabContent() {
                         className={cn(
                           "rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                           active
-                            ? "bg-primary text-white ring-primary shadow-glow-sm"
+                            ? "bg-primary text-white ring-primary"
                             : "bg-surface text-faint ring-line hover:text-subtle"
                         )}
                       >
@@ -700,7 +712,7 @@ function GeneralTabContent() {
                         className={cn(
                           "rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                           active
-                            ? "bg-neon/15 text-neon ring-neon/40 shadow-glow-sm"
+                            ? "bg-primary text-white ring-primary"
                             : "bg-surface text-faint ring-line hover:text-subtle"
                         )}
                       >
@@ -735,9 +747,9 @@ function GeneralTabContent() {
                     disabled={!canEdit || submitting}
                     onClick={() => setValue(SETTING_KEYS.freezeExtendsExpiry, "1")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition-all border",
+                      "flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-medium transition-colors border",
                       (values[SETTING_KEYS.freezeExtendsExpiry] ?? "1") === "1"
-                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 shadow-glow-sm"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                         : "bg-surface border-line text-faint hover:text-subtle"
                     )}
                   >
@@ -745,7 +757,7 @@ function GeneralTabContent() {
                       className={cn(
                         "size-2 rounded-full",
                         (values[SETTING_KEYS.freezeExtendsExpiry] ?? "1") === "1"
-                          ? "bg-emerald-400 animate-pulse"
+                          ? "bg-emerald-400"
                           : "bg-faint"
                       )}
                     />
@@ -756,9 +768,9 @@ function GeneralTabContent() {
                     disabled={!canEdit || submitting}
                     onClick={() => setValue(SETTING_KEYS.freezeExtendsExpiry, "0")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition-all border",
+                      "flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-medium transition-colors border",
                       (values[SETTING_KEYS.freezeExtendsExpiry] ?? "1") === "0"
-                        ? "bg-red/15 border-red/40 text-red shadow-glow-sm"
+                        ? "bg-red/10 border-red/30 text-red"
                         : "bg-surface border-line text-faint hover:text-subtle"
                     )}
                   >
@@ -779,12 +791,12 @@ function GeneralTabContent() {
 
       {/* Floating Save Bar when dirty */}
       {isDirty && (
-        <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-panel/95 backdrop-blur-md p-4 shadow-glow-md">
+        <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-line bg-panel p-4">
           <div className="flex items-center gap-3">
-            <span className="size-2.5 rounded-full bg-amber animate-pulse shrink-0" />
+            <span className="size-2.5 rounded-full bg-amber shrink-0" />
             <div>
-              <p className="text-xs font-bold text-ink">{t("settings.unsavedChanges")}</p>
-              <p className="text-[11px] text-faint">{t("settings.unsavedChangesDesc")}</p>
+              <p className="text-xs font-medium text-white">{t("settings.unsavedChanges")}</p>
+              <p className="text-[11px] text-subtle">{t("settings.unsavedChangesDesc")}</p>
             </div>
           </div>
 
@@ -795,7 +807,7 @@ function GeneralTabContent() {
               size="sm"
               disabled={submitting}
               onClick={handleDiscard}
-              className="flex items-center gap-1.5 text-xs font-semibold"
+              className="flex items-center gap-1.5 text-xs font-medium"
             >
               <RotateCcw className="size-3.5" />
               <span>{t("settings.discardChanges")}</span>
@@ -806,7 +818,7 @@ function GeneralTabContent() {
               size="sm"
               loading={submitting}
               disabled={submitting}
-              className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm"
+              className="flex items-center gap-1.5 text-xs font-medium"
             >
               <Save className="size-3.5" />
               <span>{t("settings.saveAllChanges")}</span>
@@ -972,13 +984,13 @@ function HardwareTabContent() {
                     disabled={!canEdit || submitting}
                     onClick={() => setValue(SETTING_KEYS.scannerEnabled, "1")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-bold transition-all border",
+                      "flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-medium transition-colors border",
                       isScannerOn
-                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 shadow-glow-sm"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                         : "bg-surface border-line text-faint hover:text-subtle"
                     )}
                   >
-                    <span className={cn("size-2 rounded-full", isScannerOn ? "bg-emerald-400 animate-pulse" : "bg-faint")} />
+                    <span className={cn("size-2 rounded-full", isScannerOn ? "bg-emerald-400" : "bg-faint")} />
                     {t("settings.scannerActive")}
                   </button>
                   <button
@@ -986,9 +998,9 @@ function HardwareTabContent() {
                     disabled={!canEdit || submitting}
                     onClick={() => setValue(SETTING_KEYS.scannerEnabled, "0")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-bold transition-all border",
+                      "flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-medium transition-colors border",
                       !isScannerOn
-                        ? "bg-red/15 border-red/40 text-red shadow-glow-sm"
+                        ? "bg-red/10 border-red/30 text-red"
                         : "bg-surface border-line text-faint hover:text-subtle"
                     )}
                   >
@@ -1019,7 +1031,7 @@ function HardwareTabContent() {
                         className={cn(
                           "rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                           active
-                            ? "bg-primary text-white ring-primary shadow-glow-sm"
+                            ? "bg-primary text-white ring-primary"
                             : "bg-surface text-faint ring-line hover:text-subtle hover:bg-raised"
                         )}
                       >
@@ -1053,7 +1065,7 @@ function HardwareTabContent() {
                         className={cn(
                           "rounded-lg px-2.5 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                           active
-                            ? "bg-emerald-500 text-white ring-emerald-500 shadow-glow-sm"
+                            ? "bg-emerald-500 text-white ring-emerald-500"
                             : "bg-surface text-faint ring-line hover:text-subtle hover:bg-raised"
                         )}
                       >
@@ -1187,7 +1199,7 @@ function HardwareTabContent() {
                           className={cn(
                             "rounded-lg px-2.5 py-1 text-xs font-bold ring-1 ring-inset transition-all",
                             currentLength === opt.val
-                              ? "bg-primary text-white ring-primary shadow-glow-sm"
+                              ? "bg-primary text-white ring-primary"
                               : "bg-surface text-faint ring-line hover:text-subtle"
                           )}
                         >
@@ -1209,7 +1221,7 @@ function HardwareTabContent() {
                           className={cn(
                             "rounded-lg px-2.5 py-1 text-xs font-bold ring-1 ring-inset transition-all",
                             currentTimeout === opt.val
-                              ? "bg-primary text-white ring-primary shadow-glow-sm"
+                              ? "bg-primary text-white ring-primary"
                               : "bg-surface text-faint ring-line hover:text-subtle"
                           )}
                         >
@@ -1232,12 +1244,12 @@ function HardwareTabContent() {
 
       {/* Floating Save Bar when dirty */}
       {isDirty && (
-        <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-panel/95 backdrop-blur-md p-4 shadow-glow-md">
+        <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-line bg-panel p-4">
           <div className="flex items-center gap-3">
-            <span className="size-2.5 rounded-full bg-amber animate-pulse shrink-0" />
+            <span className="size-2.5 rounded-full bg-amber shrink-0" />
             <div>
-              <p className="text-xs font-bold text-ink">{t("settings.unsavedChanges")}</p>
-              <p className="text-[11px] text-faint">{t("settings.unsavedChangesDesc")}</p>
+              <p className="text-xs font-medium text-white">{t("settings.unsavedChanges")}</p>
+              <p className="text-[11px] text-subtle">{t("settings.unsavedChangesDesc")}</p>
             </div>
           </div>
 
@@ -1248,7 +1260,7 @@ function HardwareTabContent() {
               size="sm"
               disabled={submitting}
               onClick={handleDiscard}
-              className="flex items-center gap-1.5 text-xs font-semibold"
+              className="flex items-center gap-1.5 text-xs font-medium"
             >
               <RotateCcw className="size-3.5" />
               <span>{t("settings.discardChanges")}</span>
@@ -1259,7 +1271,7 @@ function HardwareTabContent() {
               size="sm"
               loading={submitting}
               disabled={submitting}
-              className="flex items-center gap-1.5 text-xs font-bold shadow-glow-sm"
+              className="flex items-center gap-1.5 text-xs font-medium"
             >
               <Save className="size-3.5" />
               <span>{t("settings.saveAllChanges")}</span>
@@ -1479,7 +1491,7 @@ function BackupSettingsCard() {
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                   currentInterval === opt.val
-                    ? "bg-primary text-white ring-primary shadow-glow-sm"
+                    ? "bg-primary text-white ring-primary"
                     : "bg-surface text-faint ring-line hover:text-subtle hover:bg-raised"
                 )}
               >
@@ -1502,7 +1514,7 @@ function BackupSettingsCard() {
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition-all active:scale-[0.98]",
                   currentRetention === opt.val
-                    ? "bg-primary text-white ring-primary shadow-glow-sm"
+                    ? "bg-primary text-white ring-primary"
                     : "bg-surface text-faint ring-line hover:text-subtle hover:bg-raised"
                 )}
               >

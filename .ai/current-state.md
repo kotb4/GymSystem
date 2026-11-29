@@ -1,7 +1,7 @@
 # Current Development State
 
-> **Last Updated:** 2026-11-10  
-> **Status:** TASK-293 مكتمل ومُحقَّق بالكامل: إنجاز التدقيق الفني والوظيفي والأمني والأدائي والإنتاجي الشامل بـ 10 تخصصات هندسية مستقلة مع توثيق تقرير الماستر `AUDIT_REPORT.md` (22 قسماً) والأدلة الحية في `docs/audit/`، وتنفيذ كافة التحسينات والإصلاحات البرمجية والأدائية دون أي مساس إطلاقاً بالباب الخلفي وحساب المطور `kotb` التزاماً بالتعليمات الصريحة. شملت الإصلاحات: معالجة الحذف المتتالي في `purgeMember` (تفريغ `pdf_deliveries` وإلغاء ربط `quick_sessions`)، تحصين استعلامات البحث في `listMembers` بحد أقصى 200 حرف، استعادة الإغلاق الانسيابي للسيرفر بتمرير توكن التحكم في `server/single-instance.ts`، إعادة ربط تبويب الـ InBody المعزول في ملف العضو، تصحيح توجيه إشعارات الخزينة إلى `/treasury` بدلاً من المسار غير الموجود، إخراج استدعاء `createLead` غير المتزامن خارج معاملة SQLite في `invitations.service.ts`، إزالة عبء كاش الصلاحيات بنسبة 22.76x من مستمع `db.onDirty` العام وحصره عند تعديل الصلاحيات الفعلي، ضبط نقاط توقف شبكة العرض التجاوبية لشاشات التابلت 1024px، تصحيح خصائص الاتجاه المنطقية RTL، رفع تباين الألوان الخافتة لمطابقة معيار WCAG 2.1 AA، وحقن ترويسات الأمان الصارمة في استجابات الـ API. الاختبارات خضراء بالكامل بنسبة 100% (**104/104 ملفات اختبار، 1,146/1,146 اختباراً ناجحاً**)، فحص TypeScript نظيف (0 أخطاء)، ومزامنة التوثيق مكتملة، والملف التنفيذي للإنتاج `dist-exe/GymGate.exe` تم بناؤه بنجاح كامل.
+> **Last Updated:** 2026-11-16  
+> **Status:** TASK-300 مكتمل: تعميم مهارة `unslop` وهندسة الـ RTL العربية الاحترافية على كافة شاشات وموديولات النظام الـ 36 بدون استثناء — إزالة التوهجات والنيون والبهرجة المصطنعة والـ Emojis من جميع الجداول والبطاقات والتبويبات، واعتماد الأسطح الفحمية المطفية الفاخرة (Matte Obsidian) وشبكة الـ 4px والأرقام الجدولية `tabular-nums` وعزل نسب التغير داخل `<bdi dir="ltr">`، واجتياز 105/105 ملفات اختبار (1,152/1,152 اختباراً) وبناء النسخة التنفيذية `dist-exe/GymGate.exe` (100 MB).
 
 ---
 
@@ -18,7 +18,121 @@ If you are a new AI agent continuing this project, **read this first**:
 
 ---
 
-## 2. Recent Completed Milestones (TASK-224 .. TASK-293)
+## 2. Recent Completed Milestones (TASK-224 .. TASK-300)
+
+### TASK-300: تعميم مهارة Unslop وهندسة الـ RTL العربية على كامل شاشات النظام الـ 36 (Done — 2026-11-16)
+- **ما تم إنجازه والتحقق منه على كافة حزم النظام:**
+  1. **المرحلة 0 والداش بورد:** أسطح فحمية مطفية (`#07090e`, `#0f131c`)، تصفير الـ tracking على اللغة العربية، ضبط كروت الـ StatCard مع `<bdi dir="ltr">` للنسب والإشارات، وتنظيف الشريط الجانبي والداش بورد.
+  2. **حزمة 1 (شاشات الدخول والبوابة):** تنظيف `login-page.tsx`, `setup-page.tsx`, `license-page.tsx` من دوائر التمويه اللوني الضبابية، وتنظيف `member-portal-page.tsx` من الـ Emojis في بطاقات الإشغال وتصريح المشترك الذكي.
+  3. **حزمتي 2 و 3 (الاستقبال والأعضاء):** تنظيف `reception-tab.tsx` و `reception-kiosk-panel.tsx` من ليزر المسح الوهمي والـ `animate-pulse` و `animate-ping`، وتنقية `members-page.tsx` و `member-profile` (الرأس، الإحصائيات، وتبويب InBody) و `subscriptions-page.tsx` و `cards-page.tsx` من الـ Emojis والألوان الفاقعة وتوحيد شبكة الباقات.
+  4. **حزمة 4 (المالية والخزينة):** تنظيف `treasury/index.tsx` و `payments-page.tsx` و `debts-page.tsx` و `expenses-page.tsx` من الوميض والتوهج النيوني وتوحيد دفتر اليومية وكروت الخزائن المزدوجة.
+  5. **حزمة 5 (المتجر والمشتريات):** إزالة التوهجات والحدود الملونة في `store-page.tsx` و `purchases-page.tsx` وضبط كروت المؤشرات الخمسة والأزرار عالية التباين.
+  6. **حزمة 6 (الأكاديميات والتدريب والمدربون):** تنظيف `classes-page.tsx` و `private-training-page.tsx` و `trainers-page.tsx` و `trainer-attendance-page.tsx`، وإزالة الـ Emojis من شارات التواجد في الصالة وحالات الحضور.
+  7. **حزمة 7 (الموارد البشرية وكادر العمل):** تنظيف `employees-page.tsx` و `hr-page.tsx` و `employee-checkin-page.tsx` و `staff-page.tsx`، وإزالة وميض النقاط وأيقونات Sparkles واستبدالها برادارات حضور وأرقام منضبطة.
+  8. **حزمة 8 (التسويق ونمو العملاء والرسائل):** تدقيق `crm-page.tsx` و `loyalty-page.tsx` و `referrals-page.tsx`، وتنظيف `messages-page.tsx` من 9 مواضع لـ `shadow-glow-sm` والـ Emojis في بوابة الواتساب.
+  9. **حزمة 9 (التقارير والحوكمة والإعدادات):** تنظيف `audit-page.tsx` و `settings-page.tsx` (استبدال Sparkles بـ KeyRound وإزالة التوهجات وأشرطة الحفظ العائمة) و `developer-page.tsx` و `reports-page.tsx`.
+- **التحقق الشامل:**
+  - `npm run typecheck` و `npm run typecheck:server`: صفر أخطاء.
+  - `npm test`: 105/105 ملفات اختبار ناجحة بنسبة 100% (1,152/1,152 اختباراً).
+  - `npm run sync:docs`: متطابق تماماً بدون أي انحراف.
+  - `npm run build:exe`: تم بناء الحزمة التنفيذية `dist-exe/GymGate.exe` بنجاح كامل (100 MB).
+
+### TASK-299: تطبيق المرحلة 0 (نواة التصميم والمكونات والهيكل) والداش بورد وفق مهارة Unslop (Done — 2026-11-16)
+- **ما تم إنجازه والتحقق منه:**
+  1. **المرحلة 0: نواة التصميم ومكتبة المكونات المشتركة (`src/index.css` و `src/components/ui/*`):**
+     - تهدئة ألوان الواجهة من التوهج السيبراني والنيون الصاخب إلى درجات فحمية مطفية راقية (Matte Obsidian: `--color-base: #07090e`, `--color-surface: #0a0d14`, `--color-panel: #0f131c`, `--color-raised: #151b26`).
+     - استبدال الحدود الزرقاء المتوهجة (`--color-line-strong: rgba(0, 85, 255, 0.32)`) بحدود رمادية دقيقة وهادئة (`rgba(255, 255, 255, 0.13)`).
+     - تصفير تباعد الأحرف (`letter-spacing: 0`) على كامل نصوص اللغة العربية لأن الـ tracking يشوه اتصال الحروف.
+     - تنقيح `Card` و `StatCard` و `Button` و `Tabs`: إزالة الـ `hover:-translate-y-0.5` الاهتزازية والـ `shadow-glow-sm`، وتثبيت حواف nested radius متدرجة وأرقام جدولية `tabular-nums`، وعزل نسب التغير داخل `<bdi dir="ltr">` لمنع انقلاب إشارات `+` و `%` في الـ RTL.
+  2. **الهيكل والشريط الجانبي (`src/components/layout/sidebar.tsx`):**
+     - إزالة الألوان المتعددة (rainbow headers) عن أقسام القائمة وتوحيدها برمادي هادئ وأيقونات متناسقة.
+     - إزالة التدرج والوهج الأزرق عن العنصر النشط (Active nav item) واستبداله بانتقال سطحي هادئ (`bg-white/[0.07] border-white/[0.12]`) مع شريط تمييزي عمودي كحلي بسيط.
+     - تنظيف رأس الشريط الجانبي وشعار النظام من التوهجات والظلال المشوشة.
+  3. **لوحة التحكم (`src/pages/dashboard-page.tsx` و `system-health-card.tsx`):**
+     - استبدال الترحيب الصاخب "صباح الخير" ومؤشر النبض الأخضر الدائم بعنوان سياقي رصين "لوحة التحكم المركزية".
+     - إزالة الـ Emojis من التبويبات الثلاثة (`⚡ نبض الجيم اليوم (الرئيسي)` -> `نبض اليوم`, `💰 المالية والأرباح` -> `المالية والأرباح`, `📈 حركة الصالة والنمو` -> `حركة الصالة والنمو`).
+     - إعادة تصميم كروت المؤشرات الأربعة (KPIs) في وضع "نبض اليوم": استبدال التدرجات الفاقعة (الأخضر، السماوي، البنفسجي، الكهرماني) ببطاقات فحمية مطفية موحدة وأرقام بيضاء ساطعة عالية التباين.
+     - استبدال بنر الوردية المفتوحة المتوهج (`animate-ping`) ببنر هادئ يحمل نقطة خضراء ثابتة وأرقام رصيد واضحة.
+     - تنظيف بنك الإجراءات السريعة وحذف أيقونة الـ Sparkles والحدود الملونة الفاقعة.
+     - إزالة كتل التوهج الضبابية (`blur-3xl blob`) في بطاقة المركز المالي، وتوحيد ألوان الرسوم البيانية في `SeriesChart` بلون قيادي كحلي `#0055ff` ومحاور رمادية هادئة.
+  4. **التحقق الشامل وحزمة التشغيل:**
+     - نجاح جميع اختبارات النظام: 105/105 ملفات اختبار (1,152/1,152 اختباراً).
+     - نجاح `npm run typecheck` و `npm run typecheck:server` مع 0 أخطاء.
+     - نجاح `npm run build` مع بناء كامل لـ Vite وحزمة الخادم `dist-server/index.cjs`.
+     - بناء الحزمة التنفيذية `dist-exe/GymGate.exe` بنجاح (100 MB).
+
+### TASK-297: تنظيف وهيكلة جذر المشروع وأرشفة الميديا وتحديث الحزمة التنفيذية (Done — 2026-11-14)
+- **ما تم تنفيذه والتحقق منه:**
+  1. **حذف مجلدات المخلفات المؤقتة:**
+     - حذف `incoming-updates/` (توفير 12.6 MB و 572 ملف مكرر).
+     - حذف `.playwright-cli/` (توفير 2.6 MB و 179 ملف سجلات و snapshots قديمة).
+     - حذف `.agents/` (توفير 1.2 MB و 267 ملف لتكليفات فرق المساعدين السابقة).
+     - حذف `.claude/` (توفير مهارات قديمة لأدوات خارجية).
+  2. **تنظيف ملفات الجذر العشوائية:**
+     - حذف `screenshot_attendance_fixed.png`.
+     - حذف الإيصالات التجريبية `e2e-receipt.pdf` و `exe-receipt.pdf`.
+     - حذف ملاحظات المستخدم القديمة المنتهية `User Problems.txt`.
+  3. **نقل وتنظيم ملفات الميديا والتسويق:**
+     - إنشاء مجلد `marketing/media/recordings/` ونقل كافة الفيديوهات الإعلانية المسجلة (`GymGate-Authentic-Demo.mp4`, `GymGate_Master_Commercial_Showcase.mp4` ... إلخ) والملف الصوتي `GymGate_voiceover.wav` إليه (~65 MB).
+     - إبقاء مجلد `recordings/` فارغاً مع `.gitkeep` حتى لا تتعطل أي سكربتات تسجيل شاشة مؤتمتة عند استدعائها مستقبلاً.
+  4. **تنظيم وثائق التدقيق والاختبارات:**
+     - نقل `AUDIT_REPORT.md`, `TEST_INFRA.md`, `TEST_READY.md`, و `PROJECT.md` إلى `docs/audit/` ليبقى جذر المشروع فائق النظافة ويحتوي فقط على الوثائق الأساسية (`README.md`, `PROJECT_OVERVIEW.md`, `AGENTS.md`).
+  5. **التحقق وتحديث الحزمة التنفيذية:**
+     - نجاح جميع الاختبارات 105/105 ملفات (1,152/1,152) بنسبة 100%.
+     - نجاح `npm run typecheck` و `npm run typecheck:server` مع صفر أخطاء.
+     - نجاح `npm run sync:docs` بدون أي انحراف في الإحصائيات.
+     - نجاح بناء النسخة التنفيذية الحديثة الكاملة عبر `npm run build:exe` وتوليد `dist-exe/GymGate.exe` (100 MB) مع مكتبات وقت التشغيل وحزمة الواتساب.
+
+### TASK-296: تدقيق QA شامل للنظام (API + Sync + UI E2E + أداء 5 آلاف عضو) بقيادة Senior QA (Done — 2026-11-13)
+- **ما تم تنفيذه والتحقق منه (صفر تعرض لبيانات الإنتاج — كل التشغيلات على مجلدات `GYMSYSTEM_DATA_DIR` مؤقتة ومنافذ عشوائية):**
+  1. **المرحلة 2 — API/Sync (`tests/api-and-sync.test.mjs`، 51/51 PASS):** منصة اختبار HTTP صندوق-أسود تشغّل خادمين معزولين (Primary `B1` + Replica `B2`). تغطي: الإعداد مرة واحدة، قفل تسجيل الدخول، جلسات Cookie لكل مستخدم، مصفوفة RBAC للأدوار الأربعة (`owner|manager|reception|trainer`، بما فيها `users.manage` للمالك فقط و`sync` بحساب المطور `errors.developerOnly`)، IDOR الأقسام (استقبال رجال ضد عضوة قسم نساء)، رفض RPC خارج القائمة، 400 مقابل 500 للمدخلات المشوهة، تعارض تداخل الاشتراكات مع اقتراح تاريخ، حماية خصم>100% ورفض دفع سالب/صفر/NaN، خمول SQLi/XSS، نافذة المسح المزدوج، رفض حضور المنتهي/المجمّد، تمديد التجميد وإلغاؤه، التحقق من سر المزامنة (رفض سر خاطئ ورفض `gym-sec-default` الميت — migration v41 يولّد سراً عشوائياً)، Idempotency للـ Push، حماية انتحال `branchId=main`، Ack لعناصر غير معروفة، Push آمن بدون member_code، دورة Replica كاملة بلا تكرارات، ترقيم Pull (limit=2 لا يضيّع شيئاً)، واختبار اندفاع متوازٍ 12-way. التشغيل: `node tests/api-and-sync.test.mjs`.
+  2. **المرحلة 3 — UI E2E (`scripts/qa-ui-e2e.mjs`، 11/11 PASS):** Playwright headless على Edge حصراً عبر a11y snapshots (بدون أي لقطات شاشة/رؤية): تفعيل الترخيص بلصق ملف صادر من `license-cli/license-tool.mjs issue-here`، معالج الإعداد الأول (يتطلب هاتف المالك)، إنشاء عضو مع النقر المزدوج على الزر (RPC `createMember` واحد بالضبط)، ظهور كود العضو `B1-MEM-000001`، قراءة الباركود من القائمة، إنشاء باقة من تبويب `🏷️ باقات وخطط الأسعار` بزر `إضافة باقة جديدة`، اشتراك عبر نافذة `اختر العضو` + `<select>` باقة + `حفظ`، تسجيل حضور من الكشك (`input[data-scanner-input='true']` + Enter)، مرونة عدم الاتصال (لا شاشة بيضاء؛ التعافي يتطلب `reload()` بعد `boot.failed`)، فلتر الفروع، ونظافة الكونسول/الشبكة (0 أخطاء خارج نافذة الأوفلاين). التشغيل: `node scripts/qa-ui-e2e.mjs`.
+  3. **المرحلة 4 — الأداء (`scripts/qa-perf.mjs`، 11/11 PASS):** بذر مباشر في DB معزول (12 ثانية): 5,000 عضو + 5,000 اشتراك نشط + 20,000 حضور + 10,000 دفعة + 10,000 قيد دفتر مالي. وسيط زمن الاستجابة (median-of-3): `listMembers` صفحة1 23ms، صفحة عميقة 27ms، بحث LIKE 24ms، `smart=active` 28ms، `listRecentCheckIns` 29ms، `getPeriodReport`(30 يوم) 214ms، `getDashboardOverview` 189ms، `recordCheckIn` حي 32ms؛ التحقق من وجود 9 فهارس مطلوبة؛ الواجهة على بيانات 5 آلاف: أول عرض ~5.8s والبحث حتى العرض 33ms. لا كوارث N+1. التشغيل: `node scripts/qa-perf.mjs`.
+- **الإصلاح:** **BUG-QA-01** في `tests/live-occupants.test.ts` — كان الطابع "قبل ساعة" يُبنى بـ `now.getHours() - 1` فينتج وقتاً غير صالح (`-1:07:00`) عند منتصف الليل محلياً (الوحيد الذي فشل يوماً في السوتة)؛ أُصلح بـ `new Date(Date.now() - 60*60*1000)` وتنسيقه. إعادة تشغيل السوتة كاملة: 105/105 ملفات، 1,152/1,152 اختباراً ناجحاً.
+- **ملاحظات أمنية (بدون تغيير منتج):** fallback `gym-sec-default` الميت في `sync.service.ts` يُنصح باستبداله بسر عشوائي (دفاعاً إضافياً)؛ إعداد مزامنة الفروع محصور عمداً بحساب المطور `kotb`؛ `sync.getConfig` يخفي السر (`********`) لغير المطورين؛ فشل الإقلاع في الأوفلاين يحتاج إعادة تحميل يدوية للتعافي (موثق في الاختبار).
+- **التحقق:** `npm test` 105/105 ملفات (1,152/1,152) ✓، `npm run typecheck` ✓، `npm run typecheck:server` ✓، `npm run sync:docs` بلا انحراف ✓، `npm run build:exe` ناجح (`dist-exe/GymGate.exe` محدّث) ✓. لم يتغير أي كود منتج — منصات اختبار QA + إصلاح خلل اختبار فقط (PROJECT_OVERVIEW.md بلا تغيير).
+
+### TASK-295: تحسين النظام بالكامل وفق UI/UX Pro Max و Modern Web Guidance وإحكام مفاتيح الميزات والأمان وتحسين الحزمة (Done — 2026-11-12)
+- **ما تم تنفيذه والتحقق منه:**
+  1. **التصميم والألوان وحركة الواجهة (`index.html`, `src/index.css`, `src/components/layout/app-layout.tsx`):**
+     - إضافة `<meta name="color-scheme" content="dark" />` في `index.html` لضبط عناصر المتصفح الأصلية (scrollbars/controls).
+     - إضافة متغيرات `--color-foreground`, `--color-muted`, `--color-violet`, `--primary-rgb`, `--in-oklab`, `--in-oklch` مع دعم `@supports (linear-gradient(in oklab, white, black))`، وضبط `accent-color` و `scrollbar-color`/`scrollbar-width: thin` مع Fallback عبر `@supports not (scrollbar-color: auto)`، وتحويل `@keyframes pulse-dot` إلى `emerald`، وإضافة `@utility visually-hidden` و`@media (prefers-reduced-motion: reduce)` و`@media (forced-colors: active)`.
+     - إضافة رابط تجاوز للمحتوى (`common.skipToContent`) و`h-dvh` و`overscroll-y-contain` و`[scrollbar-gutter:stable]` وsafe-area bottom padding في `AppLayout`، وتثبيت الشريط الإخباري المتحرك للشركة (`NewsTicker`) دائماً مع إزالة زر الإغلاق وتنظيف أي إخفاء سابق من `localStorage`.
+  2. **المكونات المشتركة والرسوم البيانية وإتاحة الوصول (`modal.tsx`, `table.tsx`, `input.tsx`, `select.tsx`, `password-input.tsx`, `toast.tsx`, `sidebar.tsx`, `attendance-chart.tsx`, `series-chart.tsx`):**
+     - إزالة مستمع `Escape` المكرر في `Modal` والاعتماد على `<dialog>` (`onCancel` / `closedby="any"`).
+     - إصلاح تدرجات التمرير الأفقي في `DataTable` لتعمل بدقة في RTL/LTR وإزالة `uppercase tracking-wider` من العناوين العربية مع إضافة `ariaLabel`.
+     - تحسين حقول الإدخال والاختيار (`min-h-12 text-base` لشاشات اللمس الخشنة، `:user-invalid`، `useId()` في `Select`، `aria-pressed` ووصف `screen-reader` في `PasswordInput`)، وتحويل `MobileBottomNav` إلى `<nav aria-label>`، وتزويد `AttendanceChart` و`SeriesChart` بـ `role="img"` + جداول `.visually-hidden`.
+  3. **بوابة العضو وشاشات الدخول والإعداد (`member-portal.service.ts`, `member-portal-page.tsx`, `login-page.tsx`, `setup-page.tsx`):**
+     - تقييد استعلام الاشتراكات والإشغال اللحظي (`liveOccupancyNow` / `getLiveGymOccupancy`) في `member-portal.service.ts` بمفتاحي `featureSubscriptionsEnabled` و`featureAttendanceEnabled`، وإخفاء بطاقة الإشغال والاشتراك والـ InBody في `member-portal-page.tsx` وفق `enabledFeatures` مع `role="progressbar"`، وتحويل نافذة تثبيت PWA إلى `<Modal>` (`<dialog aria-modal="true">`) وإزالة `tracking-*`/`uppercase` عن النصوص العربية.
+     - ضبط `min-h-dvh` و`autoCorrect="off"`/`autoCapitalize="none"`/`spellCheck={false}` لأسماء المستخدمين، وتحقق تفصيلي لكل حقل مع ربط `aria-invalid`/`aria-describedby` وتوجيه التركيز لأول حقل غير صالح في `setup-page.tsx` و`login-page.tsx`.
+  4. **إنفاذ مفاتيح الميزات وحجب الواتساب في الخلفية والواجهة (`whatsapp-transport.ts`, `server/rpc/registry.ts`, `server/index.ts`, الخدمات، والواجهة):**
+     - توحيد النقل عبر `resolveWhatsappTransport(db)` في `card-delivery.service.ts` و`messages.service.ts` و`renewal-alerts.service.ts` و`pdf.service.ts` و`employees.service.ts` و`member-messages.service.ts` و`cash-session.service.ts` مع قمع روابط `wa.me` وتنبيه عجز الوردية عند تعطيل `featureWhatsappEnabled`.
+     - توسيع `METHOD_FEATURE_MAP` في `server/rpc/registry.ts` ليشمل `employees.sendSalaryPayslipWhatsApp` و`pdf.send*` و`renewalAlerts.sendRenewalReminders`، ومواءمة مسار `/debts` مع `featureTreasuryEnabled`، ومنع استدعاءات `header.tsx` و`sidebar.tsx` و`sync-status-indicator.tsx` و`branch-badge.tsx` و`branch-filter.tsx` و`subscriptions-page.tsx` و`dashboard-page.tsx` لأي RPC معطّل (0 استجابات 403 أثناء التصفح الحي).
+  5. **الأمان وتقسيم الحزم (`src/api/client.ts`, `src/routes/index.tsx`, `vite.config.ts`):**
+     - قصر `x-disable-cookies` و`Authorization: Bearer` على الطلبات cross-origin فقط، والاعتماد على HttpOnly cookies في same-origin، مع `AbortSignal.timeout` (30 ثانية افتراضياً / 90 ثانية للنسخ الاحتياطي والاستعادة والاستيراد).
+     - تحميل كسول (`React.lazy` + `<Suspense>`) للصفحات الرئيسية وتقسيم `react-vendor` و`icons-vendor` و`qr-vendor` في `vite.config.ts`.
+- **الاختبارات والتحقق:** `tests/feature-flags-enforcement.test.ts` و`tests/member-portal.test.ts`، وجميع الاختبارات **105/105 ملفات (1,152/1,152 اختباراً)** بما يشمل `kotb` في `senior-audit-fixes.test.ts`؛ فحص `typecheck` للعميل والسيرفر و`check-rpc-consistency` (436 مسجلة، 0 مفقودة) نظيف، وتحقق متصفح حي Edge عبر Playwright (`1280x800` و`375x812`) مع 0 أخطاء 403 أو 5xx وبناء `vite` و`dist-server` و`dist-exe` ناجح.
+
+### TASK-294: إعادة تصميم بوابة الأعضاء الرقمية وتدقيق وإحكام تعطيل الميزات وموديول الواتساب من إعدادات المطور (Done — 2026-11-10)
+- **ما يهم الـ Agent القادم فورًا:**
+  1. **إعادة تصميم بوابة الأعضاء الرقمية بالكامل (Member Portal Overhaul):**
+     - في `src/pages/member-portal-page.tsx`: تم إلغاء فكرة وتصميم "كرت البنك / فيزا كارد" نهائياً.
+     - إزالة الشريحة الذهبية المصغرة (`Golden EMV Smart Chip`) وعروق الشرائح النحاسية وأيقونة الدفع اللاتلامسي للبطاقات البنكية (`Wifi rotate-90`) والنصوص البنكية التشبيهية وزر التبديل القسري.
+     - إضافة شريط هوية رياضية بارز: `تصريح الدخول الرياضي • GYM ACCESS PASS` مع أيقونة الدمبل `Dumbbell` لكل من التصريح النشط والتصريح المخزن بدون إنترنت.
+     - وضع رمز الاستجابة السريعة (QR) عالي التباين في قلب الهوية ليكون جاهزاً للمسح المباشر عند البوابة مع بطاقة تعريفية وهوية واضحة للعضو وإحصائيات سريعة للرصيد وتاريخ الانتهاء.
+     - ربط بوابة الأعضاء في الباك إند (`src/core/services/member-portal.service.ts`) بإعدادات تعطيل الميزات: حجب فحوصات الـ InBody تلقائياً عند تعطيل `featureInbodyEnabled`، وحجب تفاصيل الاشتراك عند تعطيل `featureSubscriptionsEnabled`، وحجب سجل الحضور والإشغال اللحظي عند تعطيل `featureAttendanceEnabled`.
+  2. **إحكام ميزة تعطيل الميزات والموديولات من صفحة المطور (Developer Feature Flags & Module Toggling):**
+     - في `src/pages/developer-page.tsx`: تم رصد نقص خيار تبديل فحص الـ InBody (`featureInbodyEnabled`) في واجهة المطور وإضافته بنجاح ضمن قسم اللياقة البدنية والأنشطة.
+     - في `src/pages/member-profile/index.tsx`: ربط تبويب الـ InBody بـ `featureFlag: "featureInbodyEnabled"` ليختفي التبويب تماماً من ملف العضو عند إغلاق الميزة.
+     - في `src/components/layout/sidebar.tsx`: ربط أزرار المفضلة السريعة (`QUICK_PINNED`) بمفتاح الميزة التابع لكل مسار (`featureAttendanceEnabled`, `featureMembersEnabled`, `featureSubscriptionsEnabled`, `featureTreasuryEnabled`) لمنع ظهور أيقونات معطلة في الشريط الجانبي.
+     - في `src/pages/dashboard-page.tsx`: إحكام شريط الإجراءات السريعة، وأقسام المتجر والحصص والجلسات السريعة، وأزرار الواتساب لتهنئة أعياد الميلاد وتذكير الاشتراكات المنتهية، وفلتر الفروع، وتبويبات لوحة التحكم لترتبط بمفاتيح الميزات المقابلة.
+     - في مودالات الدفع والاشتراك والاستقبال: حجب أزرار ومفاتيح إرسال إيصالات الواتساب في `RecordPaymentModal` و `RenewModal` و `PaymentFormModal` و `SubscriptionFormModal` و `ReceptionTab` و `ReceptionKioskPanel` و `InbodyTab` و `TrialsTab` و `LeadsTab` و `MembersPage` فور تعطيل `featureWhatsappEnabled`.
+  3. **الحفاظ الصارم بنسبة 100% على حساب المطور والباب الخلفي:**
+     - حساب المطور والباب الخلفي في `auth.service.ts` و `developer.service.ts` (`kotb`) سليم وغير ممسوس إطلاقاً.
+  4. **التحقق والاختبارات:**
+     - اجتياز جميع اختبارات النظام بنسبة 100%: **104/104 ملفات اختبار (1,147/1,147 اختباراً ناجحاً)** مع إضافة اختبارات التحقق من تأثير مفاتيح الميزات على بوابة الأعضاء في `tests/member-portal.test.ts` واختبارات `featureInbodyEnabled` في `tests/developer-console.test.ts`.
+     - فحص TypeScript نظيف تماماً (0 أخطاء).
+     - بناء الحزمة التنفيذية للإنتاج بنجاح عبر `npm run build:exe` (GymGate.exe).
 
 ### TASK-293: التدقيق الشامل للنظام (10 تخصصات) وتنفيذ كافة الإصلاحات مع الحصانة المطلقة لحساب المطور (Done — 2026-11-10)
 - **ما يهم الـ Agent القادم فورًا:**
@@ -3541,7 +3655,7 @@ All commands verified passing on Windows:
 ```bash
 npm run typecheck         # Client TypeScript check (0 errors)
 npm run typecheck:server  # Server TypeScript check (0 errors)
-npm test                  # Vitest suite (1,006 tests passing across 94 files, 100% green)
+npm test                  # Vitest suite (1,152 tests passing across 105 files, 100% green)
 npm run build             # Full client (vite) + server (esbuild) build
 npm run build:exe         # Packaged desktop EXE (dist-exe/GymGate.exe)
 npm run sync:docs         # Value-level documentation auto-sync
@@ -3554,13 +3668,15 @@ node scripts/pdf-exe-e2e.mjs # E2E: PDF receipt against the packaged GymGate.exe
 
 ## 5. Next Recommended Step / Open Followups
 
+- **حالة 2026-11-13 (TASK-296 مكتمل):** التدقيق الشامل QA مكتمل بكل المراحل الخضراء (API/Sync 51/51، UI E2E 11/11، أداء 11/11 على بيانات 5 آلاف عضو) وجميع بروتوكولات التحقق ناجحة (1,152/1,152 اختباراً، typecheck نظيف، sync:docs بلا انحراف، build:exe محدّث). خطوات متابعة مقترحة عند طلب المالك: (1) استبدال fallback `gym-sec-default` الميت في `sync.service.ts` بسر عشوائي، (2) تحسين تعافي الواجهة بعد فشل الإقلاع في الأوفلاين بإعادة تهيئة تلقائية بدلاً من `reload()` يدوي، (3) دمج منصات QA الثلاث في سير عمل دوري (`tests/api-and-sync.test.mjs` + `scripts/qa-ui-e2e.mjs` + `scripts/qa-perf.mjs`). التزام الملفات الجديدة غير مرفوع لـ Git — الرفع يحتاج موافقة المالك.
+
 - **Ø¨ÙˆØ§Ø¨Ø© Ø§Ù„ÙˆØ§ØªØ³Ø§Ø¨ â€” ØºÙŠØ± Ù…Ø­Ø³ÙˆÙ…Ø©ØŒ Ø±Ø§Ø¬Ø¹Ù‡Ø§ Ù‚Ø¨Ù„ Ø£ÙŠ Ø¹Ù…Ù„ Ø¹Ù„ÙŠÙ‡Ø§:** ÙƒØ§Ù† Ù‡Ù†Ø§Ùƒ Ø§Ø¯Ø¹Ø§Ø¡ Ø¨Ø£Ù† Ù…ØªØµÙØ­ Ø§Ù„Ø¨ÙˆØ§Ø¨Ø© ÙŠÙØªØ­ `about:blank` ÙˆØ£Ù† Ø§Ù„Ø³Ø¨Ø¨ Ù‡Ùˆ `resolveBrowserPath()`. **Ù‡Ø°Ø§ Ø§Ù„Ø§Ø¯Ø¹Ø§Ø¡ ØºÙŠØ± ØµØ­ÙŠØ­** â€” Ø¨Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Git ØªØ¨ÙŠÙ‘Ù† Ø£Ù† `whatsapp-gateway/wa-session.js` ÙÙŠ `HEAD` (commit `49b2361`) **Ù„Ø§ ÙŠØ­ÙˆÙŠ** throw Ø§Ù„Ø®Ø·Ø£ `no compatible browser installed` Ø£ØµÙ„Ø§Ù‹ØŒ ÙˆØ£Ù† `executablePath` ÙÙŠÙ‡ **Ù…Ø´Ø±ÙˆØ·** Ø£ØµÙ„Ø§Ù‹ (`if (executablePath) puppeteerOptions.executablePath = â€¦`). ÙƒÙ…Ø§ Ø£Ù† Edge Ù…Ø«Ø¨Ù‘Øª ÙØ¹Ù„Ø§Ù‹ Ø¹Ù„Ù‰ `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`.
   - Ø§Ù„Ø£Ø®Ø·Ø§Ø¡ Ø§Ù„Ø­Ù‚ÙŠÙ‚ÙŠØ© Ø§Ù„Ù…ÙˆØ¬ÙˆØ¯Ø© ÙÙŠ `%LOCALAPPDATA%\GymSystem\Logs\whatsapp-gateway.log` (Ø¨ØªÙˆÙ‚ÙŠØª 2026-09-24 Ù…Ù† 00:39 Ø¥Ù„Ù‰ 01:06) Ù‡ÙŠ: `Failed to launch the browser process: Code: 0` Ùˆ `The browser is already running for â€¦\WhatAppGateway\wpp-profile` â€” Ø£ÙŠ **ØªØ¹Ø§Ø±Ø¶ ÙÙŠ Ù‚ÙÙ„ Ù…Ù„Ù profile Ø§Ù„Ø®Ø§Øµ Ø¨Ù€ Chromium**ØŒ ÙˆÙ„ÙŠØ³ ØºÙŠØ§Ø¨ Ù…ØªØµÙØ­.
   - **Ù„Ù… ÙŠØªÙ… Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø£ÙŠ Ø¥ØµÙ„Ø§Ø­ Ø¨Ø¹Ø¯ commit `49b2361`** â€” Ø§Ù„Ø³Ø¬Ù„Ø§Øª Ø§Ù„Ù…Ø°ÙƒÙˆØ±Ø© Ø£Ù‚Ø¯Ù… Ù…Ù† ÙˆÙ‚Øª Ø§Ù„Ø¥ØµÙ„Ø§Ø­. Ø§Ù„Ø®Ø·ÙˆØ§Øª Ø§Ù„Ù…Ù‚ØªØ±Ø­Ø©: (1) Ø­Ø°Ù Ù…Ø¬Ù„Ø¯ `%LOCALAPPDATA%\GymSystem\WhatAppGateway\wpp-profile`ØŒ (2) Ø§Ù„ØªØ£ÙƒØ¯ Ù…Ù† Ø¹Ø¯Ù… ÙˆØ¬ÙˆØ¯ Ø¹Ù…Ù„ÙŠØ© `msedge` Ø¹Ø§Ù„Ù‚Ø© Ø¹Ù„Ù‰ Ù†ÙØ³ Ø§Ù„Ù€ profileØŒ (3) ØªØ´ØºÙŠÙ„ `/pair` ÙˆÙ…Ø±Ø§Ù‚Ø¨Ø© Ø§Ù„Ø³Ø¬Ù„.
   - ØªØ­Ø°ÙŠØ± Ù…Ù†Ù‡Ø¬ÙŠ: ÙÙŠ Ù‡Ø°Ù‡ Ø§Ù„Ø¬Ù„Ø³Ø© ÙƒØ§Ù†Øª Ø£Ø¯Ø§Ø© Ø§Ù„Ù‚Ø±Ø§Ø¡Ø© ØªØ¹ÙŠØ¯ Ù…Ø­ØªÙˆÙ‰ **Ù‚Ø¯ÙŠÙ…Ø§Ù‹ ÙˆÙ…Ø¶Ù„Ù„Ø§Ù‹** Ù„Ù…Ù„ÙØ§Øª ÙƒØ§Ù†Øª Ù…Ø¹Ø¯ÙŽÙ‘Ù„Ø© Ø¨Ø§Ù„ÙØ¹Ù„ ÙÙŠ `HEAD`. **Git Ù‡Ùˆ Ø§Ù„Ù…ØµØ¯Ø± Ø§Ù„ÙˆØ­ÙŠØ¯ Ø§Ù„Ù…ÙˆØ«ÙˆÙ‚** Ù„Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø­Ø§Ù„Ø© Ø£ÙŠ Ù…Ù„Ù.
 - Ø§Ù„ÙƒØ´Ùƒ Ø§Ù„ØªÙ„Ù‚Ø§Ø¦ÙŠ (TASK-102 + TASK-103) Ù…ÙƒØªÙ…Ù„ ÙˆÙ…Ø³ØªÙ‚Ø±ØŒ ÙˆÙŠØ¹Ù…Ù„ Ù…Ø¹ ÙƒÙ„ Ù…Ù† Ø§Ù„ÙƒØ§Ù…ÙŠØ±Ø§ ÙˆÙ‚Ø§Ø±Ø¦ Ø§Ù„Ø¨Ø§Ø±ÙƒÙˆØ¯ Ø§Ù„ÙÙŠØ²ÙŠØ§Ø¦ÙŠ Ø­ØªÙ‰ Ø¹Ù†Ø¯ Ø¶Ø¨Ø· Windows Ø¹Ù„Ù‰ Ø§Ù„Ù„ØºØ© Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©.
 - Multi-branch synchronization and branch tracking is fully stable.
-- All 1,006 unit & integration tests pass across 94 suites (100% green) and the production desktop executable `dist-exe/GymGate.exe` is ready.
+- All 1,152 unit & integration tests pass across 105 suites (100% green) and the production desktop executable `dist-exe/GymGate.exe` is fresh (rebuilt 2026-11-13 after TASK-296).
 - If the owner requests new features (e.g. thermal receipt printer integration, specialized barcode printing, or advanced multi-branch financial aggregations), proceed following the conventions in `AGENTS.md`.
 
 

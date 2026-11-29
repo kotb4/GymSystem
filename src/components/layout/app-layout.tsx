@@ -46,7 +46,10 @@ export function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="relative isolate flex h-screen overflow-hidden">
+    <div className="relative isolate flex h-dvh overflow-hidden">
+      <a href="#main-content" className="visually-hidden focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[700] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white focus:shadow-pop">
+        {t("common.skipToContent")}
+      </a>
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-44 start-[22%] size-[480px] rounded-full bg-neon/[0.05] blur-[130px]" />
         <div className="absolute -bottom-40 end-[8%] size-[420px] rounded-full bg-cyan/[0.04] blur-[130px]" />
@@ -63,7 +66,11 @@ export function AppLayout() {
             {bannerMsg}
           </div>
         ))}
-        <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 focus:outline-none"
+        >
           <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 sm:py-6 space-y-4">
             <div key={location.pathname} className="animate-fade-up">
               <Suspense

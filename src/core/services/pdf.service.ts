@@ -18,7 +18,7 @@ import { getSubscriptionRow } from "./subscriptions.service";
 import { getPlanRow } from "./plans.service";
 import { assertDepartmentAccess } from "./department";
 import { readSetting, SETTING_KEYS } from "./settings.service";
-import { whatsappTransport, type MessageTransport } from "./card-delivery.service";
+import { resolveWhatsappTransport } from "./whatsapp-transport";
 import { formatMinor } from "@/core/money";
 import { buildPaymentReceiptMessage, buildWhatsAppDirectUrl } from "@/core/whatsapp";
 
@@ -290,22 +290,6 @@ export async function generatePaymentReceipt(
   };
 }
 
-function resolveTransport(db: Db): { transport: MessageTransport | null; provider: string } {
-  const proc = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } };
-  if (proc.process?.env?.GYM_CRM_MOCK === "1") {
-    return {
-      transport: async () => ({ ok: true }),
-      provider: "mock",
-    };
-  }
-  const enabled = readSetting(db, SETTING_KEYS.whatsappEnabled) === "1";
-  const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-  if (enabled && apiUrl !== "") {
-    return { transport: whatsappTransport(apiUrl), provider: "whatsapp" };
-  }
-  return { transport: null, provider: "none" };
-}
-
 /**
  * Generate the receipt and send it to the member over the configured channel.
  * The delivery is always recorded in `pdf_deliveries` (owner chose a real
@@ -321,7 +305,8 @@ export async function sendPaymentReceipt(
 
   const { data, fileName, bytes } = await buildReceipt(db, actor, paymentId);
   const hash = sha256(bytes);
-  const { transport, provider } = resolveTransport(db);
+  const whatsappFeatureEnabled = (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0";
+  const { transport, provider } = resolveWhatsappTransport(db);
   const phone = data.memberPhone?.trim() ?? "";
 
   const directText = buildPaymentReceiptMessage({
@@ -335,7 +320,7 @@ export async function sendPaymentReceipt(
     date: data.issuedAt?.slice(0, 10),
     notes: data.notes || undefined,
   });
-  const directUrl = phone ? buildWhatsAppDirectUrl(phone, directText) : null;
+  const directUrl = whatsappFeatureEnabled && phone ? buildWhatsAppDirectUrl(phone, directText) : null;
 
   const insert = (status: PdfDeliveryStatus, error: string | null, sentAt: string | null) => {
     const id = `pdfd_${randomUUID()}`;
@@ -550,7 +535,8 @@ export async function sendStoreSaleReceipt(
   requirePermission(actor, "store.view");
   const { data, fileName, bytes } = await buildStoreReceipt(db, actor, saleId);
   const hash = sha256(bytes);
-  const { transport, provider } = resolveTransport(db);
+  const whatsappFeatureEnabled = (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0";
+  const { transport, provider } = resolveWhatsappTransport(db);
   const phone = data.customerPhone?.trim() ?? "";
 
   const itemsSummary = data.items.map((it) => `• ${it.productName} (×${it.qty})`).join("\n");
@@ -571,7 +557,7 @@ export async function sendStoreSaleReceipt(
     `━━━━━━━━━━━━━━━━`,
     `شكراً لتسوقكم معنا! ✨`,
   ].filter(Boolean).join("\n");
-  const directUrl = phone ? buildWhatsAppDirectUrl(phone, directText) : null;
+  const directUrl = whatsappFeatureEnabled && phone ? buildWhatsAppDirectUrl(phone, directText) : null;
 
   const insert = (status: PdfDeliveryStatus, error: string | null, sentAt: string | null) => {
     const id = `pdfd_${randomUUID()}`;
@@ -726,7 +712,8 @@ export async function sendSubscriptionContract(
   requirePermission(actor, "subscriptions.view");
   const { data, fileName, bytes } = await buildSubscriptionContract(db, actor, subscriptionId);
   const hash = sha256(bytes);
-  const { transport, provider } = resolveTransport(db);
+  const whatsappFeatureEnabled = (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0";
+  const { transport, provider } = resolveWhatsappTransport(db);
   const phone = data.memberPhone?.trim() ?? "";
 
   const directText = [
@@ -741,7 +728,7 @@ export async function sendSubscriptionContract(
     `━━━━━━━━━━━━━━━━`,
     `نتمنى لكم تجربة رياضية مميزة ومليئة بالنشاط! 💪✨`,
   ].filter(Boolean).join("\n");
-  const directUrl = phone ? buildWhatsAppDirectUrl(phone, directText) : null;
+  const directUrl = whatsappFeatureEnabled && phone ? buildWhatsAppDirectUrl(phone, directText) : null;
 
   const insert = (status: PdfDeliveryStatus, error: string | null, sentAt: string | null) => {
     const id = `pdfd_${randomUUID()}`;

@@ -25,7 +25,6 @@ import {
   Eye,
   FileSpreadsheet,
   Send,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
@@ -411,10 +410,10 @@ export function LeavesTab({ onDataChanged }: { onDataChanged?: () => void }) {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
+              className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
                 statusFilter === st
-                  ? "bg-neon/15 text-neon ring-1 ring-neon/40 shadow-glow-sm"
-                  : "text-subtle hover:bg-white/5 hover:text-ink"
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "border border-transparent text-subtle hover:text-white hover:bg-panel/50"
               }`}
             >
               {st === "all" ? t("common.all") : statusLabel(st)}
@@ -863,7 +862,7 @@ function AddAmountModal({ kind, employees, editTarget, onClose, onSaved }: {
               onClick={() => void autoFillTrainerDues()}
               className="text-xs"
             >
-              <Sparkles className="size-3 text-neon" />
+              <Calculator className="size-3 text-subtle" />
               {t("hr.calculateTrainerDues")}
             </Button>
           </div>
@@ -1096,7 +1095,7 @@ function AddAdvanceModal({ employees, defaultMonth, onClose, onSaved }: {
 
 export function SalarySummaryTab({ onDataChanged }: { onDataChanged?: () => void }) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [rows, setRows] = useState<SummaryRow[]>([]);
@@ -1358,16 +1357,18 @@ export function SalarySummaryTab({ onDataChanged }: { onDataChanged?: () => void
               >
                 <Printer className="size-3.5" />
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="text-emerald-400 hover:text-emerald-300"
-                loading={sendingId === r.salaryId}
-                onClick={() => void sendWhatsAppPayslip(r.salaryId!)}
-                title={t("hr.sendPayslipWhatsApp")}
-              >
-                <Send className="size-3.5" />
-              </Button>
+              {isFeatureEnabled("featureWhatsappEnabled") && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="text-emerald-400 hover:text-emerald-300"
+                  loading={sendingId === r.salaryId}
+                  onClick={() => void sendWhatsAppPayslip(r.salaryId!)}
+                  title={t("hr.sendPayslipWhatsApp")}
+                >
+                  <Send className="size-3.5" />
+                </Button>
+              )}
             </>
           )}
           {canManage && r.status === "pending" && r.salaryId ? (
@@ -1436,10 +1437,10 @@ export function SalarySummaryTab({ onDataChanged }: { onDataChanged?: () => void
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
+              className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
                 statusFilter === st
-                  ? "bg-neon/15 text-neon ring-1 ring-neon/40 shadow-glow-sm"
-                  : "text-subtle hover:bg-white/5 hover:text-ink"
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "border border-transparent text-subtle hover:text-white hover:bg-panel/50"
               }`}
             >
               {st === "all"
@@ -1556,14 +1557,16 @@ export function SalarySummaryTab({ onDataChanged }: { onDataChanged?: () => void
                 <Printer className="size-3.5" />
                 {t("hr.printSlip")}
               </Button>
-              <Button
-                className="bg-emerald-600 hover:bg-emerald-500 text-white"
-                loading={sendingId === previewPayslip.salary.id}
-                onClick={() => void sendWhatsAppPayslip(previewPayslip.salary.id)}
-              >
-                <Send className="size-3.5" />
-                {t("hr.sendPayslipWhatsApp")}
-              </Button>
+              {isFeatureEnabled("featureWhatsappEnabled") && (
+                <Button
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                  loading={sendingId === previewPayslip.salary.id}
+                  onClick={() => void sendWhatsAppPayslip(previewPayslip.salary.id)}
+                >
+                  <Send className="size-3.5" />
+                  {t("hr.sendPayslipWhatsApp")}
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => setPreviewPayslip(null)}>
                 {t("common.close")}
               </Button>

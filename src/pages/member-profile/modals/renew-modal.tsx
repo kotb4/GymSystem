@@ -27,7 +27,7 @@ interface RenewModalProps {
 
 export function RenewModal({ sub, member, open, onClose, onDone }: RenewModalProps) {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const canEditPrice = hasPermission("payments.discount") || hasPermission("subscriptions.edit");
   const canCreatePayment = hasPermission("payments.create");
@@ -246,7 +246,7 @@ export function RenewModal({ sub, member, open, onClose, onDone }: RenewModalPro
           </p>
         )}
         <div className="flex items-center gap-2">
-          {member?.phone && (
+          {member?.phone && isFeatureEnabled("featureWhatsappEnabled") && (
             <Button
               type="button"
               variant="secondary"

@@ -90,8 +90,8 @@ function checkTrainerPresence(schedule?: TrainerScheduleSlot[] | null): {
     return {
       status: "day_off",
       isPresent: false,
-      badgeText: "🏖️ يوم راحة",
-      badgeClass: "bg-subtle/10 text-subtle border-border/40",
+      badgeText: "يوم راحة",
+      badgeClass: "bg-surface text-subtle border-line",
       description: "اليوم إجازة أسبوعية للمدرب",
     };
   }
@@ -101,8 +101,8 @@ function checkTrainerPresence(schedule?: TrainerScheduleSlot[] | null): {
     return {
       status: "working_today",
       isPresent: true,
-      badgeText: "🗓️ يوم عمل",
-      badgeClass: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
+      badgeText: "يوم عمل",
+      badgeClass: "bg-surface text-subtle border-line",
       description: "يوم عمل رسمي للمدرب",
     };
   }
@@ -112,8 +112,8 @@ function checkTrainerPresence(schedule?: TrainerScheduleSlot[] | null): {
     return {
       status: "present",
       isPresent: true,
-      badgeText: "🟢 متواجد الآن بالصالة",
-      badgeClass: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40 font-bold",
+      badgeText: "متواجد الآن بالصالة",
+      badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 font-medium",
       description: `ميعاد اليوم: من ${formatTime(startTime)} إلى ${formatTime(endTime)}`,
     };
   }
@@ -121,8 +121,8 @@ function checkTrainerPresence(schedule?: TrainerScheduleSlot[] | null): {
   return {
     status: "not_present",
     isPresent: false,
-    badgeText: "⚪ غير متواجد حالياً",
-    badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    badgeText: "غير متواجد حالياً",
+    badgeClass: "bg-surface text-subtle border-line",
     description: `ميعاد عمل اليوم: ${formatTime(startTime)} - ${formatTime(endTime)}`,
   };
 }
@@ -153,6 +153,8 @@ export function TrainersTab({ onTrainerChanged }: { onTrainerChanged?: () => voi
   const navigate = useNavigate();
   const { actor, hasPermission } = useAuth();
   const { toast } = useToast();
+  const { isFeatureEnabled } = useAuth();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
   const canManage = hasPermission("trainers.manage");
   const canPurge = hasPermission("trainers.purge");
 
@@ -773,7 +775,7 @@ export function TrainersTab({ onTrainerChanged }: { onTrainerChanged?: () => voi
                         <Phone className="size-3.5 text-cyan-400" />
                         <span dir="ltr" className="tabnum font-semibold text-[11px]">{row.phone}</span>
                       </span>
-                      {waUrl && (
+                      {waUrl && whatsappFeatureEnabled && (
                         <a
                           href={waUrl}
                           target="_blank"

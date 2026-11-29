@@ -7,8 +7,21 @@ import { recordAudit } from "./audit.service";
 import { getCardById } from "./cards.service";
 import { assertDepartmentAccess } from "./department";
 import { getMemberRowById } from "./members.service";
-import { readSetting, SETTING_KEYS } from "./settings.service";
 import { getMemberPortalUrl } from "./member-portal.service";
+import {
+  mockTransport,
+  whatsappTransport,
+  resolveWhatsappTransport,
+  type CardDeliveryMediaPayload,
+  type MessageTransport,
+} from "./whatsapp-transport";
+
+export {
+  mockTransport,
+  whatsappTransport,
+  type CardDeliveryMediaPayload,
+  type MessageTransport,
+};
 
 export type CardDeliveryStatus =
   | "pending"
@@ -44,76 +57,6 @@ export interface PublicCardDelivery {
   error: string | null;
   sentAt: string | null;
   createdAt: string;
-}
-
-export interface CardDeliveryMediaPayload {
-  base64: string;
-  mime: string;
-  caption: string;
-}
-
-export type MessageTransport = (
-  phone: string,
-  body: string,
-  media?: CardDeliveryMediaPayload,
-) => Promise<{ ok: boolean; error?: string }>;
-
-export const mockTransport: MessageTransport = async () => ({ ok: true });
-
-/**
- * Real WhatsApp gateway. `whatsapp_api_url` points at the gateway/your provider;
- * the payload carries the media image plus the caption so the client receives
- * the QR picture and the barcode text together. Offline-first: any network
- * failure marks the delivery `failed`, never crashes the backend.
- */
-export const whatsappTransport =
-  (apiUrl: string): MessageTransport =>
-  async (phone, body, media) => {
-    try {
-      const base = apiUrl.trim().replace(/\/+$/, "");
-      // The gateway exposes POST /send; treat the setting as a BASE URL and
-      // append /send — but tolerate a value that already ends with /send.
-      const sendUrl = /\/send$/i.test(base) ? base : `${base}/send`;
-      const controller = new AbortController();
-      // Cold gateway launches (fresh browser + WhatsApp page settle) regularly
-      // take 10-20s; abort must not cut a delivery in half.
-      const timer = setTimeout(() => controller.abort(), 65000);
-      const res = await fetch(sendUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, message: body, media }),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        let detail = "";
-        try {
-          const parsed = (await res.json()) as { error?: unknown };
-          if (typeof parsed.error === "string" && parsed.error) detail = ` — ${parsed.error}`;
-        } catch {
-          /* non-JSON error body */
-        }
-        return { ok: false, error: `HTTP ${res.status}${detail}` };
-      }
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: String(error instanceof Error ? error.message : error) };
-    }
-  };
-
-function envFlag(name: string): boolean {
-  const proc = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } };
-  return proc.process?.env?.[name] === "1";
-}
-
-function resolveTransport(db: Db): { transport: MessageTransport | null; provider: "mock" | "whatsapp" | "none" } {
-  if (envFlag("GYM_CRM_MOCK")) return { transport: mockTransport, provider: "mock" };
-  const enabled = readSetting(db, SETTING_KEYS.whatsappEnabled) === "1";
-  const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-  if (enabled && apiUrl !== "") {
-    return { transport: whatsappTransport(apiUrl), provider: "whatsapp" };
-  }
-  return { transport: null, provider: "none" };
 }
 
 const DELIVERY_SELECT =
@@ -239,8 +182,8 @@ export async function sendPendingCardDeliveries(
   _includePortalLink = false,
 ): Promise<{ sent: number; failed: number; skippedNoPhone: number; notConfigured: number }> {
   requirePermission(actor, "cards.send");
-  const { transport, provider } = resolveTransport(db);
-  const mock = envFlag("GYM_CRM_MOCK");
+  const { transport, provider } = resolveWhatsappTransport(db);
+  const mock = provider === "mock";
   const pending = db
     .all<CardDeliveryRow>(
       `${DELIVERY_SELECT} WHERE status = 'pending' ORDER BY created_at ASC LIMIT ?`,

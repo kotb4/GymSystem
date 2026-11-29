@@ -50,41 +50,41 @@ export function StaffPage() {
   return (
     <div className="space-y-4">
       {/* Top Header Hub */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0F1420]/80 p-3.5 rounded-2xl border border-white/[0.08] shadow-lg backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-panel p-4 rounded-xl border border-line">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-neon/20 to-blue-500/10 border border-neon/30 text-neon shadow-glow-sm">
-            <Users className="size-5" />
+          <div className="grid size-10 place-items-center rounded-xl bg-surface text-subtle border border-line">
+            <Users className="size-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-base font-black text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
               <span>فريق العمل وإدارة الصلاحيات</span>
-              <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neon/15 border border-neon/30 text-neon text-xs font-bold font-mono">
-                <span className="size-2 rounded-full bg-neon animate-pulse" />
+              <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface border border-line text-subtle text-xs font-medium font-mono">
+                <span className="size-2 rounded-full bg-emerald-500" />
                 <span>{activeStaff} حساب نشط</span>
               </span>
             </h1>
-            <p className="text-[11px] text-slate-400 font-medium">
+            <p className="text-xs text-subtle">
               إدارة حسابات الموظفين، الأدوار الوظيفية، ومصفوفة الصلاحيات الموحدة
             </p>
           </div>
         </div>
 
-        {/* Tab Switcher - Glass Capsule Pills */}
-        <div className="flex items-center gap-1.5 p-1 rounded-full bg-panel/60 backdrop-blur-md border border-panel-border/50">
+        {/* Tab Switcher - Segmented Pills */}
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-line">
           {showUsers && (
             <button
               type="button"
               onClick={() => setTab("users")}
               className={cn(
-                "flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-200",
+                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors",
                 tab === "users"
-                  ? "bg-neon/15 text-neon border border-neon/40 shadow-glow-sm"
-                  : "text-subtle hover:text-ink hover:bg-white/[0.05]"
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "text-subtle hover:text-white hover:bg-panel/50 border border-transparent"
               )}
             >
               <Users className="size-3.5" />
               <span>{t("nav.users")}</span>
-              <span className="font-mono text-[11px] px-1.5 py-0.2 rounded-full bg-black/40 border border-white/[0.08]">
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-surface-elevated text-subtle">
                 {totalUsers}
               </span>
             </button>
@@ -95,15 +95,15 @@ export function StaffPage() {
               type="button"
               onClick={() => setTab("permissions")}
               className={cn(
-                "flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-200",
+                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors",
                 tab === "permissions"
-                  ? "bg-neon/15 text-neon border border-neon/40 shadow-glow-sm"
-                  : "text-subtle hover:text-ink hover:bg-white/[0.05]"
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "text-subtle hover:text-white hover:bg-panel/50 border border-transparent"
               )}
             >
               <ShieldCheck className="size-3.5" />
               <span>{t("nav.permissions")}</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 border border-white/[0.08]">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-elevated text-subtle">
                 {PERMS.length} صلاحية
               </span>
             </button>
@@ -114,83 +114,83 @@ export function StaffPage() {
       {/* Staff KPI Strip (4 KPI cards) */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {/* Card 1: Active Staff */}
-        <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 backdrop-blur-md transition-all duration-200 hover:border-emerald-500/50 hover:bg-white/[0.04]">
+        <div className="rounded-xl border border-line bg-panel p-3.5 transition-colors hover:border-line-strong">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-subtle">كادر العمل النشط</span>
-            <div className="size-6 rounded-lg bg-emerald-500/15 text-emerald-400 grid place-items-center">
+            <span className="text-xs font-medium text-subtle">كادر العمل النشط</span>
+            <div className="size-6 rounded-lg bg-surface text-subtle grid place-items-center">
               <UserCheck className="size-3.5" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabnum font-mono text-2xl font-black text-emerald-400">
+            <span className="tabnum font-mono text-2xl font-semibold text-white">
               {activeStaff}
             </span>
-            <span className="text-[11px] text-subtle">من إجمالي {totalUsers}</span>
+            <span className="text-[11px] text-muted">من إجمالي {totalUsers}</span>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-emerald-400/80">
-            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
             <span>حسابات مفعلة بالمنظومة</span>
           </div>
         </div>
 
         {/* Card 2: Roles Count */}
-        <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 backdrop-blur-md transition-all duration-200 hover:border-cyan-500/50 hover:bg-white/[0.04]">
+        <div className="rounded-xl border border-line bg-panel p-3.5 transition-colors hover:border-line-strong">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-subtle">الأدوار الموزعة</span>
-            <div className="size-6 rounded-lg bg-cyan-500/15 text-cyan-400 grid place-items-center">
+            <span className="text-xs font-medium text-subtle">الأدوار الموزعة</span>
+            <div className="size-6 rounded-lg bg-surface text-subtle grid place-items-center">
               <ShieldCheck className="size-3.5" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabnum font-mono text-2xl font-black text-cyan-400">
+            <span className="tabnum font-mono text-2xl font-semibold text-white">
               4
             </span>
-            <span className="text-[11px] text-subtle">أدوار نظامية ({uniqueRolesCount} مستخدمة)</span>
+            <span className="text-[11px] text-muted">أدوار نظامية ({uniqueRolesCount} مستخدمة)</span>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-cyan-400/80">
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
             <Users className="size-3" />
             <span>مالك • مدير • استقبال • مدرب</span>
           </div>
         </div>
 
         {/* Card 3: Online / Recent Sessions */}
-        <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 backdrop-blur-md transition-all duration-200 hover:border-violet-500/50 hover:bg-white/[0.04]">
+        <div className="rounded-xl border border-line bg-panel p-3.5 transition-colors hover:border-line-strong">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-subtle">الجلسات الأخيرة</span>
-            <div className="size-6 rounded-lg bg-violet-500/15 text-violet-400 grid place-items-center">
+            <span className="text-xs font-medium text-subtle">الجلسات الأخيرة</span>
+            <div className="size-6 rounded-lg bg-surface text-subtle grid place-items-center">
               <Activity className="size-3.5" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabnum font-mono text-2xl font-black text-violet-400">
+            <span className="tabnum font-mono text-2xl font-semibold text-white">
               {onlineSessions}
             </span>
-            <span className="text-[11px] text-subtle">نشط مؤخراً</span>
+            <span className="text-[11px] text-muted">نشط مؤخراً</span>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-violet-400/80">
-            <span className="size-1.5 rounded-full bg-violet-400" />
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="size-1.5 rounded-full bg-primary" />
             <span>تسجيل دخول خلال 24 ساعة</span>
           </div>
         </div>
 
         {/* Card 4: Security Status / Inactive Accounts */}
-        <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 p-3.5 backdrop-blur-md transition-all duration-200 hover:border-amber-500/50 hover:bg-white/[0.04]">
+        <div className="rounded-xl border border-line bg-panel p-3.5 transition-colors hover:border-line-strong">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-subtle">حالات الإيقاف والأمان</span>
-            <div className="size-6 rounded-lg bg-amber-500/15 text-amber-400 grid place-items-center">
+            <span className="text-xs font-medium text-subtle">حالات الإيقاف والأمان</span>
+            <div className="size-6 rounded-lg bg-surface text-subtle grid place-items-center">
               <KeyRound className="size-3.5" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className={cn(
-              "tabnum font-mono text-2xl font-black",
-              lockedOrInactive > 0 ? "text-amber-400" : "text-emerald-400"
+              "tabnum font-mono text-2xl font-semibold",
+              lockedOrInactive > 0 ? "text-amber-400" : "text-white"
             )}>
               {lockedOrInactive}
             </span>
-            <span className="text-[11px] text-subtle">حساب معطل</span>
+            <span className="text-[11px] text-muted">حساب معطل</span>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-400/80">
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
             <ShieldAlert className="size-3" />
             <span>{lockedOrInactive === 0 ? "كافة الحسابات آمنة ونشطة" : "حسابات موقوفة تتطلب مراجعة"}</span>
           </div>

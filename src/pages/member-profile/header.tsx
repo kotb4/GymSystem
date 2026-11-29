@@ -254,21 +254,23 @@ export function MemberHeader({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span dir="ltr" className="font-mono font-bold text-[#00D2FF] bg-[#0055FF]/10 border border-[#0055FF]/30 px-2.5 py-0.5 rounded-lg">
+              <span dir="ltr" className="font-mono font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 rounded-lg">
                 {member.memberCode}
               </span>
 
               {member.phone && (
                 <div className="inline-flex items-center gap-1.5 bg-surface px-2.5 py-0.5 rounded-lg border border-line text-subtle font-mono font-bold" dir="ltr">
                   <span>{member.phone}</span>
-                  <button
-                    type="button"
-                    onClick={() => setWhatsAppOpen(true)}
-                    className="size-5 rounded flex items-center justify-center bg-[#0055FF]/10 text-[#0055FF] hover:bg-[#0055FF]/25 transition"
-                    title={t("messages.quickWhatsAppTitle")}
-                  >
-                    <MessageSquare className="size-3" />
-                  </button>
+                  {isFeatureEnabled("featureWhatsappEnabled") && (
+                    <button
+                      type="button"
+                      onClick={() => setWhatsAppOpen(true)}
+                      className="size-5 rounded flex items-center justify-center bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                      title={t("messages.quickWhatsAppTitle")}
+                    >
+                      <MessageSquare className="size-3" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -287,7 +289,7 @@ export function MemberHeader({
           </Link>
 
           {!archived && isFeatureEnabled("featureSubscriptionsEnabled") && hasPermission("subscriptions.create") && onNewSubscription && (
-            <Button variant="primary" onClick={onNewSubscription} className="shadow-glow-sm">
+            <Button variant="primary" onClick={onNewSubscription}>
               <Plus className="size-4" />
               <span>{t("subs.addSubscription")}</span>
             </Button>
@@ -315,7 +317,7 @@ export function MemberHeader({
             <Button
               variant="secondary"
               onClick={() => setPortalModalOpen(true)}
-              className="border-[#0055FF]/35 text-[#0055FF] bg-[#0055FF]/10 hover:bg-[#0055FF]/20 font-bold"
+              className="border-primary/30 text-primary bg-primary/10 hover:bg-primary/20 font-bold"
               title="عرض كود الـ QR ورابط بروفايل العميل وإرساله عبر الواتساب"
             >
               <Globe className="size-4" />
@@ -334,7 +336,7 @@ export function MemberHeader({
             <Button
               variant="secondary"
               onClick={onInviteGuest}
-              className="border-neon/40 bg-neon/10 text-neon hover:bg-neon/20 font-bold"
+              className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 font-bold"
             >
               <UserPlus className="size-4" />
               <span>{t("members.inviteGuestBtn")}</span>

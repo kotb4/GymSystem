@@ -90,12 +90,12 @@ export function SystemHealthCard() {
   const isTampered = license?.tampered ?? false;
 
   return (
-    <div className="rounded-2xl border border-line bg-surface/80 p-4 shadow-sm backdrop-blur-sm space-y-4">
+    <div className="rounded-xl border border-line bg-panel p-4 shadow-card space-y-4">
       {/* Top Banner if Stale Backup or Tampered Clock */}
       {isBackupStale && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-amber-300">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3.5 text-amber-300">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="size-5 shrink-0 text-amber-400 animate-pulse" />
+            <AlertTriangle className="size-4 shrink-0 text-amber-400" />
             <div className="text-xs sm:text-sm">
               <span className="font-bold">تنبيه حماية البيانات:</span> لم يتم أخذ نسخة احتياطية منذ أكثر من {backupAgeHours > 0 ? `${backupAgeHours} ساعة` : "24 ساعة"}. يُرجى تأمين بيانات الجيم الآن.
             </div>
@@ -104,7 +104,7 @@ export function SystemHealthCard() {
             size="sm"
             onClick={handleManualBackup}
             disabled={backingUp}
-            className="bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs shrink-0"
+            className="bg-amber-500 hover:bg-amber-400 text-black font-medium text-xs shrink-0"
           >
             {backingUp ? "جارٍ الحفظ..." : "أخذ نسخة احتياطية الآن"}
           </Button>
@@ -112,9 +112,9 @@ export function SystemHealthCard() {
       )}
 
       {isTampered && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-red-300">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3.5 text-red-300">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="size-5 shrink-0 text-red-400" />
+            <AlertTriangle className="size-4 shrink-0 text-red-400" />
             <div className="text-xs sm:text-sm">
               <span className="font-bold">تحذير أمني:</span> تم رصد تراجع في ساعة جهاز الكمبيوتر. يعمل النظام الآن بوضع القراءة فقط لحماية اشتراكات وحسابات الأعضاء.
             </div>
@@ -123,7 +123,7 @@ export function SystemHealthCard() {
             size="sm"
             variant="secondary"
             onClick={openWhatsAppSupport}
-            className="text-xs shrink-0 border-red-500/40 text-red-200"
+            className="text-xs shrink-0 border-red-500/30 text-red-200"
           >
             تواصل مع الدعم الفني
           </Button>
@@ -133,7 +133,7 @@ export function SystemHealthCard() {
       {/* Main Health Telemetry Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* 1. Backup Status */}
-        <div className="flex items-center justify-between p-3 rounded-xl border border-panel-border/60 bg-panel/40">
+        <div className="flex items-center justify-between p-3 rounded-lg border border-line bg-surface">
           <div className="flex items-center gap-3">
             <div className={`p-2 rounded-lg ${isBackupStale ? "bg-amber-500/10 text-amber-400" : "bg-emerald-500/10 text-emerald-400"}`}>
               <HardDrive className="size-4" />
@@ -149,11 +149,11 @@ export function SystemHealthCard() {
               </div>
             </div>
           </div>
-          <span className={`size-2.5 rounded-full ${isBackupStale ? "bg-amber-500 animate-ping" : "bg-emerald-500"}`} />
+          <span className={`size-2 rounded-full ${isBackupStale ? "bg-amber-500" : "bg-emerald-500"}`} />
         </div>
 
         {/* 2. License Status */}
-        <div className="flex items-center justify-between p-3 rounded-xl border border-panel-border/60 bg-panel/40">
+        <div className="flex items-center justify-between p-3 rounded-lg border border-line bg-surface">
           <div className="flex items-center gap-3">
             <div className={`p-2 rounded-lg ${license?.state === "active" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}>
               <KeyRound className="size-4" />
@@ -165,15 +165,15 @@ export function SystemHealthCard() {
               </div>
             </div>
           </div>
-          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${license?.state === "active" ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${license?.state === "active" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"}`}>
             {license?.state === "active" ? "مفعّل" : "غير مفعل"}
           </span>
         </div>
 
         {/* 3. System Time & Support */}
-        <div className="flex items-center justify-between p-3 rounded-xl border border-panel-border/60 bg-panel/40">
+        <div className="flex items-center justify-between p-3 rounded-lg border border-line bg-surface">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400">
+            <div className="p-2 rounded-lg bg-white/[0.04] text-subtle">
               <Clock className="size-4" />
             </div>
             <div>
@@ -185,7 +185,7 @@ export function SystemHealthCard() {
           </div>
           <button
             onClick={openWhatsAppSupport}
-            className="flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 font-bold"
+            className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium"
           >
             <span>الدعم</span>
             <ExternalLink className="size-3" />

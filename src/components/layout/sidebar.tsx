@@ -73,22 +73,22 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const GROUP_META: Record<string, { icon: LucideIcon; color: string; badgeColor: string }> = {
-  overview: { icon: LayoutDashboard, color: "text-blue-400", badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
-  operations: { icon: ScanLine, color: "text-emerald-400", badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
-  members: { icon: Users, color: "text-cyan-400", badgeColor: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20" },
-  fitness: { icon: Dumbbell, color: "text-amber-400", badgeColor: "bg-amber-500/10 text-amber-400 border-amber-500/20" },
-  store: { icon: ShoppingBag, color: "text-orange-400", badgeColor: "bg-orange-500/10 text-orange-400 border-orange-500/20" },
-  finance: { icon: Coins, color: "text-emerald-400", badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
-  team: { icon: UserCheck, color: "text-purple-400", badgeColor: "bg-purple-500/10 text-purple-400 border-purple-500/20" },
-  marketing: { icon: MessagesSquare, color: "text-rose-400", badgeColor: "bg-rose-500/10 text-rose-400 border-rose-500/20" },
-  management: { icon: Settings, color: "text-slate-400", badgeColor: "bg-slate-500/10 text-slate-300 border-slate-500/20" },
+  overview: { icon: LayoutDashboard, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  operations: { icon: ScanLine, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  members: { icon: Users, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  fitness: { icon: Dumbbell, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  store: { icon: ShoppingBag, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  finance: { icon: Coins, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  team: { icon: UserCheck, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  marketing: { icon: MessagesSquare, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
+  management: { icon: Settings, color: "text-subtle", badgeColor: "bg-white/[0.04] text-subtle border-white/[0.06]" },
 };
 
-const QUICK_PINNED: Array<{ path: string; label: string; icon: LucideIcon; perm?: string; color: string }> = [
-  { path: "/attendance", label: "الاستقبال", icon: ScanLine, perm: "reception.view", color: "hover:text-emerald-400 hover:border-emerald-500/40" },
-  { path: "/members", label: "المشتركون", icon: Users, perm: "members.view", color: "hover:text-cyan-400 hover:border-cyan-500/40" },
-  { path: "/subscriptions", label: "الاشتراكات", icon: CalendarCheck, perm: "subscriptions.view", color: "hover:text-amber-400 hover:border-amber-500/40" },
-  { path: "/treasury", label: "الخزينة", icon: Coins, perm: "payments.view", color: "hover:text-emerald-400 hover:border-emerald-500/40" },
+const QUICK_PINNED: Array<{ path: string; label: string; icon: LucideIcon; perm?: string; featureFlag?: string; color: string }> = [
+  { path: "/attendance", label: "الاستقبال", icon: ScanLine, perm: "reception.view", featureFlag: "featureAttendanceEnabled", color: "hover:text-white hover:border-line-strong hover:bg-white/[0.04]" },
+  { path: "/members", label: "المشتركون", icon: Users, perm: "members.view", featureFlag: "featureMembersEnabled", color: "hover:text-white hover:border-line-strong hover:bg-white/[0.04]" },
+  { path: "/subscriptions", label: "الاشتراكات", icon: CalendarCheck, perm: "subscriptions.view", featureFlag: "featureSubscriptionsEnabled", color: "hover:text-white hover:border-line-strong hover:bg-white/[0.04]" },
+  { path: "/treasury", label: "الخزينة", icon: Coins, perm: "payments.view", featureFlag: "featureTreasuryEnabled", color: "hover:text-white hover:border-line-strong hover:bg-white/[0.04]" },
 ];
 
 export function Sidebar() {
@@ -127,17 +127,25 @@ export function Sidebar() {
   const fetchLiveTelemetry = useCallback(() => {
     if (!actor) return;
     // Live Occupancy
-    api.attendance
-      .liveOccupants()
-      .then((res) => setLiveOccupancy(res.totalNow))
-      .catch(() => {});
+    if (isFeatureEnabled("featureAttendanceEnabled")) {
+      api.attendance
+        .liveOccupants()
+        .then((res) => setLiveOccupancy(res.totalNow))
+        .catch(() => {});
+    } else {
+      setLiveOccupancy(null);
+    }
 
     // Open Cash Session
-    api.cash
-      .openSession()
-      .then((session) => setHasOpenShift(Boolean(session)))
-      .catch(() => {});
-  }, [actor]);
+    if (isFeatureEnabled("featureTreasuryEnabled")) {
+      api.cash
+        .openSession()
+        .then((session) => setHasOpenShift(Boolean(session)))
+        .catch(() => {});
+    } else {
+      setHasOpenShift(false);
+    }
+  }, [actor, isFeatureEnabled]);
 
   useEffect(() => {
     fetchLiveTelemetry();
@@ -204,42 +212,36 @@ export function Sidebar() {
           collapsed ? "w-[76px]" : "w-[276px]"
         )}
       >
-        {/* Brand Header with KOTB Identity */}
+        {/* Brand Header with Clean Matte Identity */}
         <div
           className={cn(
-            "relative flex items-center justify-between px-3.5 py-3 min-h-[72px] border-b border-white/[0.07] bg-gradient-to-b from-[#0055FF]/20 via-[#0A0F1D]/80 to-transparent",
+            "relative flex items-center justify-between px-3.5 py-3 min-h-[64px] border-b border-line bg-surface",
             collapsed ? "justify-center px-0" : ""
           )}
         >
           {!collapsed ? (
             <div className="min-w-0 flex-1 pe-2 flex items-center gap-2.5">
-              <div className="relative group/logo">
-                <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[#0055FF]/40 to-[#00D2FF]/30 blur-sm opacity-70 group-hover/logo:opacity-100 transition-opacity" />
-                <div className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-[#0B101D] border border-[#0055FF]/50 shadow-md p-1.5">
-                  <img src="/branding/kotb-k-icon.png" alt="K" className="size-full object-contain select-none" />
-                </div>
+              <div className="relative grid size-8 shrink-0 place-items-center rounded-xl bg-panel border border-white/10 shadow-xs p-1">
+                <img src="/branding/kotb-k-icon.png" alt="K" className="size-full object-contain select-none" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[15px] font-black leading-none text-white tracking-tight font-sans">
+                  <span className="text-sm font-bold leading-none text-white tracking-tight font-sans">
                     GymGate
                   </span>
-                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-[#0055FF]/25 text-[#00D2FF] border border-[#0055FF]/40 font-mono">
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-white/[0.05] text-subtle border border-white/10 font-mono">
                     v2.5
                   </span>
                 </div>
-                <p className="text-[9px] font-bold tracking-wider text-slate-400 font-mono mt-1 truncate">
+                <p className="text-[10px] text-muted font-mono mt-0.5 truncate">
                   KOTB Digital Solutions
                 </p>
               </div>
             </div>
           ) : (
             <Tooltip content="GymGate — KOTB Digital Solutions" side="start">
-              <div className="relative group/logo">
-                <div className="absolute -inset-1 rounded-xl bg-gradient-to-r from-[#0055FF]/40 to-[#00D2FF]/30 blur-xs" />
-                <div className="relative grid size-9 place-items-center rounded-xl bg-[#0B101D] border border-[#0055FF]/50 p-1.5">
-                  <img src="/branding/kotb-k-icon.png" alt="K" className="size-full object-contain select-none" />
-                </div>
+              <div className="relative grid size-8 place-items-center rounded-xl bg-panel border border-white/10 p-1">
+                <img src="/branding/kotb-k-icon.png" alt="K" className="size-full object-contain select-none" />
               </div>
             </Tooltip>
           )}
@@ -297,6 +299,7 @@ export function Sidebar() {
             {!searchQuery && (
               <div className="flex items-center justify-between gap-1 pt-0.5 pb-1">
                 {QUICK_PINNED.map((pin) => {
+                  if (pin.featureFlag && !isFeatureEnabled(pin.featureFlag)) return null;
                   if (pin.perm && !hasPermission(pin.perm as any)) return null;
                   const Icon = pin.icon;
                   const active = location.pathname.startsWith(pin.path);
@@ -348,7 +351,7 @@ export function Sidebar() {
                   <button
                     type="button"
                     onClick={() => toggleGroup(group)}
-                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11px] font-bold tracking-tight text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all group/header"
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all group/header"
                   >
                     <span className="flex items-center gap-2">
                       {(() => {
@@ -360,7 +363,11 @@ export function Sidebar() {
                           </div>
                         );
                       })()}
-                      <span className="font-extrabold text-slate-200">{t(`nav.group.${group}`)}</span>
+                      <span className="font-extrabold text-slate-200">
+                        {group === "marketing" && !isFeatureEnabled("featureWhatsappEnabled")
+                          ? "7. التسويق والولاء"
+                          : t(`nav.group.${group}`)}
+                      </span>
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span
@@ -405,30 +412,30 @@ export function Sidebar() {
                         <NavLink
                           to={route.path}
                           className={cn(
-                            "group relative flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold outline-none transition-all duration-200",
+                            "group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-xs outline-none transition-colors duration-150",
                             active
-                              ? "bg-gradient-to-r from-neon/20 via-neon/10 to-transparent text-white font-bold border border-neon/35 shadow-[0_0_15px_rgba(0,210,255,0.12)]"
-                              : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 hover:border-white/[0.07] border border-transparent",
-                            collapsed && "justify-center px-0 h-10 w-10 mx-auto"
+                              ? "bg-white/[0.07] text-white font-medium border border-white/[0.12]"
+                              : "text-subtle hover:bg-white/[0.03] hover:text-white border border-transparent",
+                            collapsed && "justify-center px-0 h-9 w-9 mx-auto"
                           )}
                         >
                           {/* Active Accent Bar */}
                           {active && !collapsed && (
                             <span
                               aria-hidden
-                              className="absolute start-0 top-1/2 h-5 w-1.5 -translate-y-1/2 rounded-e-full bg-neon shadow-[0_0_10px_#00D2FF]"
+                              className="absolute start-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-e-full bg-primary"
                             />
                           )}
 
                           <div
                             className={cn(
-                              "grid size-7 place-items-center rounded-lg transition-all",
+                              "grid size-6 place-items-center rounded-md transition-colors",
                               active
-                                ? "bg-neon/25 text-neon shadow-[0_0_8px_rgba(0,210,255,0.4)]"
-                                : "text-slate-400 group-hover:text-white group-hover:bg-white/[0.06]"
+                                ? "text-white"
+                                : "text-subtle group-hover:text-white"
                             )}
                           >
-                            <Icon aria-hidden className="size-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                            <Icon aria-hidden className="size-4 shrink-0" />
                           </div>
 
                           {!collapsed && (
@@ -733,7 +740,10 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
   ];
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-white/[0.08] bg-[#080c14]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
+    <nav
+      aria-label={t("nav.mobileNavigation")}
+      className="fixed inset-x-0 bottom-0 z-40 flex min-h-16 h-auto items-center justify-around border-t border-white/[0.08] bg-[#080c14]/95 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.5)]"
+    >
       {items.map((item) => {
         if (item.perm && !hasPermission(item.perm as any)) return null;
         if (item.flag && !isFeatureEnabled(item.flag)) return null;
@@ -776,6 +786,6 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
         </div>
         <span className="text-[10px] leading-none font-semibold">{t("nav.more")}</span>
       </button>
-    </div>
+    </nav>
   );
 }

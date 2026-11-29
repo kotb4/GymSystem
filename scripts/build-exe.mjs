@@ -122,7 +122,18 @@ function patchGuiSubsystem(exePath) {
   const subsystemOffset = opt + 68;
   const current = buf.readUInt16LE(subsystemOffset);
   buf.writeUInt16LE(2 /* IMAGE_SUBSYSTEM_WINDOWS_GUI */, subsystemOffset);
-  writeFileSync(exePath, buf);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      writeFileSync(exePath, buf);
+      break;
+    } catch (err) {
+      if (err.code === "EBUSY" && attempt < 9) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+        continue;
+      }
+      throw err;
+    }
+  }
   log(`PE subsystem ${current} -> 2 (GUI, no console)`);
 }
 

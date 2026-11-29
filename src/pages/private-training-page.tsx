@@ -404,7 +404,7 @@ export function PrivateTrainingPage() {
                 setSessionTime(new Date().toTimeString().slice(0, 5));
                 setSessionNotes("");
               }}
-              className="gap-1 bg-amber-500 hover:bg-amber-600 text-black font-semibold h-7 text-xs"
+              className="gap-1 bg-primary hover:bg-primary-hover text-white font-medium h-7 text-xs"
             >
               <CheckCircle2 className="size-3.5" />
               تسجيل حصة
@@ -480,7 +480,7 @@ export function PrivateTrainingPage() {
               </Button>
               <Button
                 onClick={handleOpenNewSub}
-                className="gap-2 bg-amber-500 hover:bg-amber-600 text-black font-semibold"
+                className="gap-2 bg-primary hover:bg-primary-hover text-white font-medium"
               >
                 <Plus className="size-4" />
                 اشتراك برايفت جديد
@@ -499,8 +499,8 @@ export function PrivateTrainingPage() {
             setStatusFilter("active");
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            activeTab === "subscriptions" && statusFilter === "active" ? "ring-2 ring-amber shadow-md shadow-amber/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            activeTab === "subscriptions" && statusFilter === "active" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -532,8 +532,8 @@ export function PrivateTrainingPage() {
             setStatusFilter("completed");
           }}
           className={cn(
-            "text-start transition-all duration-200 rounded-xl p-0.5",
-            activeTab === "subscriptions" && statusFilter === "completed" ? "ring-2 ring-neon shadow-md shadow-neon/20" : "hover:opacity-90",
+            "text-start transition-colors rounded-xl p-0.5",
+            activeTab === "subscriptions" && statusFilter === "completed" ? "ring-1 ring-primary/60" : "hover:opacity-90",
           )}
         >
           <StatCard
@@ -546,8 +546,8 @@ export function PrivateTrainingPage() {
         </button>
       </div>
 
-      {/* Glass Capsule Tabs */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/60 bg-panel/70 p-2 backdrop-blur-xl shadow-lg shadow-black/20">
+      {/* Clean Segmented Tab Strip */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
         {[
           { value: "subscriptions", label: "اشتراكات المتدربين (PT Subscriptions)", icon: Flame, badge: subsTotal || undefined },
           { value: "packages", label: "باقات وأسعار التدريب الخاص (Packages)", icon: Award, badge: packages.length || undefined },
@@ -560,21 +560,16 @@ export function PrivateTrainingPage() {
               type="button"
               onClick={() => setActiveTab(item.value as "subscriptions" | "packages")}
               className={cn(
-                "group relative flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200",
+                "flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
                 isActive
-                  ? "bg-gradient-to-r from-amber-500/20 via-amber-500/15 to-transparent text-white border border-amber-500/50 shadow-md shadow-amber-500/10"
-                  : "text-subtle hover:text-white hover:bg-surface/60 border border-transparent",
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "text-subtle hover:text-white hover:bg-panel/50 border border-transparent",
               )}
             >
-              <Icon
-                className={cn(
-                  "size-4 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-amber-400" : "text-subtle",
-                )}
-              />
+              <Icon className={cn("size-4", isActive ? "text-primary" : "text-subtle")} />
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="ms-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
+                <span className="ms-1 rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] font-mono text-subtle">
                   {item.badge}
                 </span>
               )}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { MessageCircle, Download, QrCode, Copy, Check, Users, ExternalLink } from "lucide-react";
 import QRCode from "qrcode";
 import { useT } from "@/i18n";
+import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/components/ui/toast";
 import { describeError } from "@/utils/app-error";
 import { api } from "@/api";
@@ -21,7 +22,9 @@ interface Props {
 
 export function CardQrDeliveryModal({ open, memberName, memberPhone, barcodeValue, cardId, memberId, onClose }: Props) {
   const t = useT();
+  const { isFeatureEnabled } = useAuth();
   const { toast } = useToast();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
   const [sending, setSending] = useState(false);
   const [resendOpen, setResendOpen] = useState(false);
   const [dataUrl, setDataUrl] = useState<string>("");
@@ -228,16 +231,18 @@ export function CardQrDeliveryModal({ open, memberName, memberPhone, barcodeValu
                 {t("cards.downloadQr")}
               </Button>
             </a>
-            <Button
-              type="button"
-              className="flex-1"
-              onClick={() => void sendNow()}
-              loading={sending}
-              disabled={sending}
-            >
-              <MessageCircle className="size-4" />
-              {t("cards.sendQr")}
-            </Button>
+            {whatsappFeatureEnabled && (
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={() => void sendNow()}
+                loading={sending}
+                disabled={sending}
+              >
+                <MessageCircle className="size-4" />
+                {t("cards.sendQr")}
+              </Button>
+            )}
           </>
         }
       >

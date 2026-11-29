@@ -154,20 +154,20 @@ export function StorePage() {
           type="button"
           onClick={() => setTab("sales")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "p-3.5 rounded-2xl border text-start transition-colors duration-150 cursor-pointer",
             tab === "sales"
-              ? "border-neon/60 bg-neon/10 shadow-sm shadow-neon/10"
-              : "border-neon/20 bg-gradient-to-br from-panel to-neon/5 hover:border-neon/40",
+              ? "border-primary/50 bg-primary/[0.06]"
+              : "border-line bg-panel hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-subtle">مبيعات اليوم</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-neon/15 text-neon">
+            <span className="grid size-7 place-items-center rounded-lg bg-primary/10 text-primary">
               <ShoppingCart className="size-4" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-neon tabnum">{formatMinor(stats.revenueMinor)}</span>
+            <span className="text-2xl font-bold text-primary tabnum">{formatMinor(stats.revenueMinor)}</span>
             <span className="text-[11px] font-bold text-white">ج.م</span>
           </div>
           <span className="mt-1 block text-[10px] text-faint tabnum">
@@ -180,23 +180,23 @@ export function StorePage() {
           type="button"
           onClick={() => setTab("reports")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer group",
+            "p-3.5 rounded-2xl border text-start transition-colors duration-150 cursor-pointer group",
             tab === "reports"
-              ? "border-amber-400/60 bg-amber-400/10 shadow-sm shadow-amber-400/10"
-              : "border-amber-500/20 bg-gradient-to-br from-panel to-amber-500/5 hover:border-amber-500/50",
+              ? "border-amber-500/50 bg-amber-500/[0.06]"
+              : "border-line bg-panel hover:border-line-strong",
           )}
           title="عرض تقرير مبيعات المنتجات والأكثر طلباً"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-amber-400">الأكثر مبيعاً اليوم</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-amber-500/15 text-amber-400 group-hover:scale-110 transition-transform">
+            <span className="grid size-7 place-items-center rounded-lg bg-amber-500/10 text-amber-400">
               <Award className="size-4" />
             </span>
           </div>
           <div className="mt-2">
             {bestSeller ? (
               <>
-                <span className="text-sm font-black text-white block truncate line-clamp-1" title={bestSeller.productName}>
+                <span className="text-sm font-bold text-white block truncate line-clamp-1" title={bestSeller.productName}>
                   {bestSeller.productName}
                 </span>
                 <div className="flex items-baseline gap-1 mt-0.5">
@@ -220,10 +220,10 @@ export function StorePage() {
           type="button"
           onClick={() => setTab("reports")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "p-3.5 rounded-2xl border text-start transition-colors duration-150 cursor-pointer",
             tab === "reports"
-              ? "border-emerald-500/60 bg-emerald-500/10 shadow-sm shadow-emerald-500/10"
-              : "border-emerald-500/15 bg-gradient-to-br from-panel to-emerald-500/5 hover:border-emerald-500/40",
+              ? "border-emerald-500/50 bg-emerald-500/[0.06]"
+              : "border-line bg-panel hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
@@ -233,7 +233,7 @@ export function StorePage() {
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-white tabnum">{formatMinor(stats.grossProfitMinor)}</span>
+            <span className="text-2xl font-bold text-white tabnum">{formatMinor(stats.grossProfitMinor)}</span>
             <span className="text-[11px] font-bold text-emerald-400">ج.م</span>
           </div>
           <span className="mt-1 block text-[10px] text-faint">
@@ -245,10 +245,10 @@ export function StorePage() {
           type="button"
           onClick={() => setTab("products")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "p-3.5 rounded-2xl border text-start transition-colors duration-150 cursor-pointer",
             tab === "products"
-              ? "border-amber-500/60 bg-amber-500/10 shadow-sm shadow-amber-500/10"
-              : "border-amber-500/15 bg-gradient-to-br from-panel to-amber-500/5 hover:border-amber-500/40",
+              ? "border-amber-500/50 bg-amber-500/[0.06]"
+              : "border-line bg-panel hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
@@ -258,7 +258,7 @@ export function StorePage() {
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-amber-400 tabnum">{stats.lowStockCount}</span>
+            <span className="text-2xl font-bold text-amber-400 tabnum">{stats.lowStockCount}</span>
             <span className="text-[10px] text-faint">منتج منخفض</span>
           </div>
           <span className="mt-1 block text-[10px] text-amber-400/80">
@@ -270,10 +270,10 @@ export function StorePage() {
           type="button"
           onClick={() => setTab("debts")}
           className={cn(
-            "col-span-2 sm:col-span-1 p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "col-span-2 sm:col-span-1 p-3.5 rounded-2xl border text-start transition-colors duration-150 cursor-pointer",
             tab === "debts"
-              ? "border-rose-500/60 bg-rose-500/10 shadow-sm shadow-rose-500/10"
-              : "border-rose-500/15 bg-gradient-to-br from-panel to-rose-500/5 hover:border-rose-500/40",
+              ? "border-rose-500/50 bg-rose-500/[0.06]"
+              : "border-line bg-panel hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
@@ -283,7 +283,7 @@ export function StorePage() {
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-rose-400 tabnum">{formatMinor(stats.creditOpenMinor)}</span>
+            <span className="text-2xl font-bold text-rose-400 tabnum">{formatMinor(stats.creditOpenMinor)}</span>
             <span className="text-[11px] font-bold text-rose-400">ج.م</span>
           </div>
           <span className="mt-1 block text-[10px] text-faint tabnum">
@@ -292,8 +292,8 @@ export function StorePage() {
         </button>
       </div>
 
-      {/* Glass Capsule Tab Strip */}
-      <div className="flex flex-wrap items-center gap-2 rounded-full border border-panel-border/50 bg-panel/60 p-2 backdrop-blur-xl shadow-lg shadow-black/20">
+      {/* Tab Strip */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-panel p-1.5">
         {[
           { value: "pos", label: "نقطة بيع سريعة (POS)", icon: ShoppingCart },
           { value: "products", label: "دليل المنتجات والمخزون", icon: Package, badge: stats.lowStockCount > 0 ? `نواقص: ${stats.lowStockCount}` : undefined, badgeTone: "bg-amber-500/20 text-amber-400" },
@@ -311,16 +311,16 @@ export function StorePage() {
               type="button"
               onClick={() => setTab(item.value)}
               className={cn(
-                "group relative flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer",
+                "group relative flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                 isActive
-                  ? "bg-neon/15 border border-neon/60 text-white shadow-[0_0_12px_rgba(57,255,20,0.25)]"
+                  ? "bg-surface border border-line text-foreground shadow-xs"
                   : "text-subtle hover:text-white hover:bg-surface/60 border border-transparent",
               )}
             >
               <Icon
                 className={cn(
-                  "size-4 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-neon" : "text-subtle",
+                  "size-4",
+                  isActive ? "text-primary" : "text-subtle",
                 )}
               />
               <span>{item.label}</span>
@@ -328,7 +328,7 @@ export function StorePage() {
                 <span
                   className={cn(
                     "ms-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                    item.badgeTone || "bg-neon/20 text-neon",
+                    item.badgeTone || "bg-primary/10 text-primary",
                   )}
                 >
                   {item.badge}

@@ -209,7 +209,7 @@ export function DebtsPage() {
       {/* 1. UNIFIED PAGE HEADER */}
       <PageHeader
         icon={Scale}
-        iconClassName="border-rose-500/25 bg-rose-500/10 text-rose-400 shadow-[0_0_18px_rgba(244,63,94,0.15)]"
+        iconClassName="border-rose-500/25 bg-rose-500/10 text-rose-400"
         title="ديون ومستحقات الأعضاء المركزية"
         subtitle="متابعة شاملة لكافة المبالغ المتبقية والديون (اشتراكات متبقية، آجل المتجر، تدريب خاص PT) وسدادها بضغطة زر"
       />

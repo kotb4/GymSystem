@@ -7,12 +7,12 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useT } from "@/i18n";
 import { useLicense } from "@/contexts/license-context";
-import { LicensePage } from "@/pages/license-page";
-import { LoginPage } from "@/pages/login-page";
-import { SetupPage } from "@/pages/setup-page";
-import { DashboardPage } from "@/pages/dashboard-page";
-import { ReceptionPage } from "@/pages/reception-page";
-import { MemberPortalPage } from "@/pages/member-portal-page";
+const LicensePage = lazy(() => import("@/pages/license-page").then((m) => ({ default: m.LicensePage })));
+const LoginPage = lazy(() => import("@/pages/login-page").then((m) => ({ default: m.LoginPage })));
+const SetupPage = lazy(() => import("@/pages/setup-page").then((m) => ({ default: m.SetupPage })));
+const DashboardPage = lazy(() => import("@/pages/dashboard-page").then((m) => ({ default: m.DashboardPage })));
+const ReceptionPage = lazy(() => import("@/pages/reception-page").then((m) => ({ default: m.ReceptionPage })));
+const MemberPortalPage = lazy(() => import("@/pages/member-portal-page").then((m) => ({ default: m.MemberPortalPage })));
 
 const MembersPage = lazy(() => import("@/pages/members-page").then((m) => ({ default: m.MembersPage })));
 const MemberProfilePage = lazy(() => import("@/pages/member-profile-page").then((m) => ({ default: m.MemberProfilePage })));
@@ -53,7 +53,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (booting) {
     return (
-      <div className="grid min-h-screen place-items-center bg-base">
+      <div className="grid min-h-dvh place-items-center bg-base">
         <span aria-hidden className="size-6 animate-spin rounded-full border-2 border-line-strong border-t-neon" />
       </div>
     );
@@ -113,7 +113,7 @@ export function AppRoutes() {
   if (licenseBlocked && license.status && !isDev) {
     return (
       <Routes>
-        <Route path="*" element={<LicensePage />} />
+        <Route path="*" element={<Suspense fallback={<PageLoadingFallback />}><LicensePage /></Suspense>} />
       </Routes>
     );
   }
@@ -161,7 +161,7 @@ export function AppRoutes() {
         <Route
           path="quick-sessions"
           element={
-            <RequirePermission permission="quick_sessions.view">
+            <RequirePermission permission="quick_sessions.view" featureFlag="featureAttendanceEnabled">
               <QuickSessionsPage />
             </RequirePermission>
           }
@@ -169,7 +169,7 @@ export function AppRoutes() {
         <Route
           path="debts"
           element={
-            <RequirePermission permission="debts.view">
+            <RequirePermission permission="debts.view" featureFlag="featureTreasuryEnabled">
               <DebtsPage />
             </RequirePermission>
           }
@@ -177,7 +177,7 @@ export function AppRoutes() {
         <Route
           path="purchases"
           element={
-            <RequirePermission permission="purchases.view">
+            <RequirePermission permission="purchases.view" featureFlag="featurePosEnabled">
               <PurchasesPage />
             </RequirePermission>
           }
@@ -185,7 +185,7 @@ export function AppRoutes() {
         <Route
           path="private-training"
           element={
-            <RequirePermission permission="private_training.view">
+            <RequirePermission permission="private_training.view" featureFlag="featureClassesEnabled">
               <PrivateTrainingPage />
             </RequirePermission>
           }

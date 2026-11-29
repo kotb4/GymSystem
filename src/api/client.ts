@@ -98,23 +98,48 @@ export function setStoredToken(token: string | null): void {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const token = getStoredToken();
-  const headers = new Headers(init?.headers);
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  headers.set("x-disable-cookies", "1");
-
   const serverUrl = getStoredServerUrl();
   const targetUrl = serverUrl && url.startsWith("/")
     ? `${serverUrl}${url}`
     : url;
-  const isCrossOrigin = Boolean(serverUrl && typeof window !== "undefined" && !targetUrl.startsWith(window.location.origin));
+  const isCrossOrigin = Boolean(
+    serverUrl &&
+      typeof window !== "undefined" &&
+      !targetUrl.startsWith(window.location.origin),
+  );
   const credentialsMode: RequestCredentials = isCrossOrigin ? "omit" : "same-origin";
+
+  const headers = new Headers(init?.headers);
+  if (isCrossOrigin) {
+    const token = getStoredToken();
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    headers.set("x-disable-cookies", "1");
+  }
+
+  const isLongTransfer =
+    url.startsWith("/api/system/restore") ||
+    url.startsWith("/api/backups") ||
+    url.startsWith("/api/system/import-legacy");
+  const timeoutMs = isLongTransfer ? 90_000 : 30_000;
+  let signal: AbortSignal | undefined = init?.signal ?? undefined;
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    signal =
+      signal && typeof (AbortSignal as unknown as { any?: (signals: AbortSignal[]) => AbortSignal }).any === "function"
+        ? (AbortSignal as unknown as { any: (signals: AbortSignal[]) => AbortSignal }).any([signal, timeoutSignal])
+        : signal ?? timeoutSignal;
+  }
 
   let res: Response;
   try {
-    res = await fetch(targetUrl, { credentials: credentialsMode, ...init, headers });
+    res = await fetch(targetUrl, {
+      credentials: credentialsMode,
+      ...init,
+      headers,
+      signal,
+    });
   } catch {
     // backend not reachable (should not happen in the packaged app)
     throw new AppError("INTERNAL", "boot.failed");

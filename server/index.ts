@@ -177,6 +177,7 @@ function autospawnWhatsappGateway(): void {
   void (async () => {
     try {
       const db = getDbContext().db;
+      if (!readPublicFeatureFlags(db).featureWhatsappEnabled) return;
       if (readSetting(db, SETTING_KEYS.whatsappEnabled) !== "1") return;
       writeSettingInternalIfMissing(db, SETTING_KEYS.whatsappApiUrl, "http://127.0.0.1:8891");
       const url = readSetting(db, SETTING_KEYS.whatsappApiUrl) || "http://127.0.0.1:8891";
@@ -530,6 +531,12 @@ export async function handleApi(ctx: Ctx): Promise<void> {
       });
     }
     const db = getDbContext().db;
+    if (!readPublicFeatureFlags(db).featureWhatsappEnabled) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} },
+      });
+    }
     if (isSystemReadOnly(db)) {
       return sendJson(res, 423, {
         ok: false,
@@ -845,7 +852,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/ensure-whatsapp-gateway") {
     try {
       requirePermission(actor, "settings.edit");
-      const db = getDbContext().db;
+      const db = getDbContext().db; if (!readPublicFeatureFlags(db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       writeSettingInternalIfMissing(db, SETTING_KEYS.whatsappApiUrl, "http://127.0.0.1:8891");
       const url = readSetting(db, SETTING_KEYS.whatsappApiUrl) || "http://127.0.0.1:8891";
       if (process.env.GYM_CRM_MOCK === "1") {
@@ -870,6 +877,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/gateway/install-engine") {
     try {
       requirePermission(actor, "settings.edit");
+      if (!readPublicFeatureFlags(getDbContext().db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       const started = await startEngineInstall({ packaged: isPackagedExe() });
       return sendJson(res, 200, { ok: true, result: { started, ...engineStatus() } });
     } catch (error) {
@@ -881,6 +889,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "GET /api/system/gateway/engine-status") {
     try {
       requirePermission(actor, "settings.view");
+      if (!readPublicFeatureFlags(getDbContext().db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       const status = engineStatus();
       return sendJson(res, 200, { ok: true, result: status });
     } catch (error) {
@@ -892,7 +901,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "GET /api/system/gateway/health") {
     try {
       requireAnyPermission(actor, ["settings.view", "messages.view", "messages.send"]);
-      const db = getDbContext().db;
+      const db = getDbContext().db; if (!readPublicFeatureFlags(db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       const url = readSetting(db, SETTING_KEYS.whatsappApiUrl) || "http://127.0.0.1:8891";
       const gatewayRes = await fetch(`${url.replace(/\/+$/, "")}/health`);
       const data = await gatewayRes.json().catch(() => ({ ok: false, paired: false }));
@@ -908,7 +917,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/gateway/pair") {
     try {
       requireAnyPermission(actor, ["settings.edit", "messages.send"]);
-      const db = getDbContext().db;
+      const db = getDbContext().db; if (!readPublicFeatureFlags(db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       const url = readSetting(db, SETTING_KEYS.whatsappApiUrl) || "http://127.0.0.1:8891";
       const gatewayRes = await fetch(`${url.replace(/\/+$/, "")}/pair`, {
         method: "POST",
@@ -934,7 +943,7 @@ export async function handleApi(ctx: Ctx): Promise<void> {
   if (route === "POST /api/system/gateway/disconnect") {
     try {
       requireAnyPermission(actor, ["settings.edit", "messages.send"]);
-      const db = getDbContext().db;
+      const db = getDbContext().db; if (!readPublicFeatureFlags(db).featureWhatsappEnabled) return sendJson(res, 403, { ok: false, error: { name: "AppError", code: "FORBIDDEN", messageKey: "errors.featureDisabled", params: {} } });
       const url = readSetting(db, SETTING_KEYS.whatsappApiUrl) || "http://127.0.0.1:8891";
       try {
         const gatewayRes = await fetch(`${url.replace(/\/+$/, "")}/disconnect`, {

@@ -25,11 +25,12 @@ import {
   SETTING_KEYS,
 } from "./settings.service";
 import {
-  mockTransport,
-  whatsappTransport,
+  resolveWhatsappTransport,
+  type CardDeliveryMediaPayload,
+} from "./whatsapp-transport";
+import {
   sendPendingCardDeliveries,
   type CardDeliveryStatus,
-  type CardDeliveryMediaPayload,
   DEVELOPER_CREDIT_LINE,
 } from "./card-delivery.service";
 import { fillMessagePlaceholders, applyAntiBanVariations } from "@/core/whatsapp";
@@ -265,26 +266,12 @@ function segmentSort(segment: MessageSegment): (a: MessageRecipient, b: MessageR
 
 // ----- WhatsApp transport resolution (shared with card delivery) -----
 
-function envFlag(name: string): boolean {
-  const proc = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } };
-  return proc.process?.env?.[name] === "1";
-}
-
 function resolveTransport(db: Db): {
   send: ((phone: string, body: string, media?: CardDeliveryMediaPayload) => Promise<{ ok: boolean; error?: string }>) | null;
   provider: "mock" | "whatsapp" | "none";
 } {
-  if (envFlag("GYM_CRM_MOCK")) return { send: mockTransport, provider: "mock" };
-  const enabled = readSetting(db, SETTING_KEYS.whatsappEnabled) === "1";
-  const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-  if (enabled && apiUrl !== "") {
-    const transport = whatsappTransport(apiUrl);
-    return {
-      send: async (phone, body, media) => transport(phone, body, media),
-      provider: "whatsapp",
-    };
-  }
-  return { send: null, provider: "none" };
+  const { transport, provider } = resolveWhatsappTransport(db);
+  return { send: transport, provider };
 }
 
 const BODY_MAX = 2000;
@@ -455,7 +442,7 @@ export async function sendCustomRecipients(
 
   const targets = input.recipients.slice(0, limit);
   const { send, provider } = resolveTransport(db);
-  const mock = envFlag("GYM_CRM_MOCK");
+  const mock = provider === "mock";
 
   // Anti-ban: hourly and daily rate limiting
   if (!mock) {

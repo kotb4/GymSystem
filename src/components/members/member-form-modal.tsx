@@ -24,7 +24,8 @@ interface MemberFormModalProps {
 
 export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormModalProps) {
   const t = useT();
-  const { actor } = useAuth();
+  const { actor, isFeatureEnabled } = useAuth();
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
   const { toast } = useToast();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -125,7 +126,7 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
         }
       }
 
-      if (sendWelcome && !member && finalMember.phone) {
+      if (sendWelcome && whatsappFeatureEnabled && !member && finalMember.phone) {
         let sentDirectly = false;
         try {
           const res = await api.messages.sendWelcomeMessage(finalMember.id);
@@ -187,7 +188,7 @@ export function MemberFormModal({ open, onClose, onSaved, member }: MemberFormMo
       widthClass="max-w-lg"
       footer={
         <>
-          {!member && (
+          {!member && whatsappFeatureEnabled && (
             <Button
               type="button"
               variant="secondary"

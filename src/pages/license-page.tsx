@@ -216,32 +216,27 @@ export function LicensePage() {
   const stateKey = `license.states.${state}` as const;
 
   return (
-    <div className="relative isolate grid min-h-screen place-items-center overflow-hidden bg-base px-4">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-32 start-1/2 size-[560px] -translate-x-1/2 rounded-full bg-neon/[0.07] blur-[140px]" />
-        <div className="absolute -bottom-40 -start-24 size-[420px] rounded-full bg-cyan/[0.05] blur-[130px]" />
-      </div>
-
+    <div className="relative isolate grid min-h-screen place-items-center bg-base px-4 py-8">
       <div className="w-full max-w-[540px]">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <img
             src="/branding/kotb-logo.png"
             alt="KOTB Digital Solutions"
-            className="h-10 object-contain drop-shadow-md select-none"
+            className="h-10 object-contain drop-shadow-sm select-none"
           />
           <div>
-            <h1 className="text-xl font-extrabold text-white font-sans">{t("license.title")}</h1>
+            <h1 className="text-xl font-bold text-white font-sans">{t("license.title")}</h1>
             <p className="mt-1 text-xs text-subtle">{t("license.subtitle")}</p>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
               tampered
-                ? "border-red/40 bg-red/10 text-red"
+                ? "border-red/30 bg-red/10 text-red"
                 : readOnly
-                  ? "border-amber/40 bg-amber/10 text-amber"
+                  ? "border-amber/30 bg-amber/10 text-amber"
                   : state === "active"
-                    ? "border-emerald/40 bg-emerald/10 text-emerald"
-                    : "border-[#0055FF]/40 bg-[#0055FF]/10 text-[#00D2FF]"
+                    ? "border-emerald/30 bg-emerald/10 text-emerald"
+                    : "border-line bg-surface text-subtle font-mono"
             }`}
           >
             {tampered ? <ShieldAlert className="size-3" /> : <Info className="size-3" />}
@@ -252,7 +247,7 @@ export function LicensePage() {
         <div className="rounded-2xl border border-line bg-panel p-6 shadow-card">
           {(needsActivation || readOnly || tampered) && (
             <>
-              <p className="rounded-xl border border-line bg-base px-3.5 py-2.5 text-[13px] leading-relaxed text-subtle">
+              <p className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-subtle">
                 {tampered
                   ? t("license.bannerTampered")
                   : readOnly
@@ -261,10 +256,10 @@ export function LicensePage() {
               </p>
 
               {status && (
-                <div className="mt-4 rounded-xl border border-line bg-base p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-faint">{t("license.hwidLabel")}</p>
+                <div className="mt-4 rounded-xl border border-line bg-surface p-4">
+                  <p className="text-[11px] font-medium text-subtle">{t("license.hwidLabel")}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <code dir="ltr" className="text-sm font-mono font-bold text-neon">
+                    <code dir="ltr" className="text-sm font-mono font-bold text-white">
                       {status.hwid}
                     </code>
                     <div className="flex items-center gap-1.5">

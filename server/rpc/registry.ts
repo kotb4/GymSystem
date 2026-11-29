@@ -2,7 +2,12 @@ import { toAppError, AppError, errForbidden, errLicenseLocked } from "../../src/
 import type { ServiceActor } from "../../src/core/permissions";
 import { getDbContext, logLine } from "../context";
 import { rpcBlockReason, refreshLicenseClock, READONLY_ALLOWLIST } from "../license/session";
-import { readSetting, SETTING_KEYS } from "../../src/core/services/settings.service";
+import {
+  readPublicFeatureFlags,
+  readSetting,
+  SETTING_KEYS,
+  type PublicFeatureFlags,
+} from "../../src/core/services/settings.service";
 import type { Exposed } from "./helpers";
 
 import { members } from "./members.rpc";
@@ -225,6 +230,60 @@ export function isReadOnlyAllowed(serviceName: string, fnName: string): boolean 
   return false;
 }
 
+export const SERVICE_FEATURE_MAP: Record<string, keyof PublicFeatureFlags> = {
+  members: "featureMembersEnabled",
+  memberProfile: "featureMembersEnabled",
+  subscriptions: "featureSubscriptionsEnabled",
+  plans: "featureSubscriptionsEnabled",
+  packages: "featureSubscriptionsEnabled",
+  vouchersService: "featureSubscriptionsEnabled",
+  promo: "featureSubscriptionsEnabled",
+  renewalAlerts: "featureSubscriptionsEnabled",
+  cards: "featureCardsEnabled",
+  attendance: "featureAttendanceEnabled",
+  reception: "featureAttendanceEnabled",
+  quickSessions: "featureAttendanceEnabled",
+  invitations: "featureAttendanceEnabled",
+  payments: "featureTreasuryEnabled",
+  cash: "featureTreasuryEnabled",
+  finance: "featureTreasuryEnabled",
+  debts: "featureTreasuryEnabled",
+  shifts: "featureTreasuryEnabled",
+  expenses: "featureExpensesEnabled",
+  store: "featurePosEnabled",
+  purchases: "featurePosEnabled",
+  reports: "featureReportsEnabled",
+  classes: "featureClassesEnabled",
+  trainers: "featureClassesEnabled",
+  trainingPlans: "featureClassesEnabled",
+  privateTraining: "featureClassesEnabled",
+  trainerAttendance: "featureClassesEnabled",
+  beltGradings: "featureClassesEnabled",
+  inbody: "featureInbodyEnabled",
+  messages: "featureWhatsappEnabled",
+  memberMessages: "featureWhatsappEnabled",
+  whatsappBot: "featureWhatsappEnabled",
+  lead: "featureCrmEnabled",
+  trials: "featureCrmEnabled",
+  loyalty: "featureLoyaltyEnabled",
+  referral: "featureReferralsEnabled",
+  employees: "featureEmployeesEnabled",
+  employeesHr: "featureHrCheckinEnabled",
+  sync: "featureMultibranchEnabled",
+};
+
+const METHOD_FEATURE_MAP: Record<string, keyof PublicFeatureFlags> = {
+  "cards.queueCardDelivery": "featureWhatsappEnabled",
+  "cards.sendPendingCardDeliveries": "featureWhatsappEnabled",
+  "cards.listCardDeliveries": "featureWhatsappEnabled",
+  "cards.countPendingCardDeliveries": "featureWhatsappEnabled",
+  "employees.sendSalaryPayslipWhatsApp": "featureWhatsappEnabled",
+  "pdf.sendPaymentReceipt": "featureWhatsappEnabled",
+  "pdf.sendStoreSaleReceipt": "featureWhatsappEnabled",
+  "pdf.sendSubscriptionContract": "featureWhatsappEnabled",
+  "renewalAlerts.sendRenewalReminders": "featureWhatsappEnabled",
+};
+
 export async function invokeRpc(
   actor: ServiceActor,
   serviceName: string,
@@ -246,6 +305,16 @@ export async function invokeRpc(
     if (!exposed || typeof exposed.fn !== "function") throw errForbidden();
     const blocked = rpcBlockReason(serviceName, fnName);
     if (blocked) throw errLicenseLocked(blocked);
+
+    const flags = readPublicFeatureFlags(db);
+    const serviceFlag = SERVICE_FEATURE_MAP[serviceName];
+    if (serviceFlag && !flags[serviceFlag]) {
+      throw errForbidden("errors.featureDisabled");
+    }
+    const methodFlag = METHOD_FEATURE_MAP[`${serviceName}.${fnName}`];
+    if (methodFlag && !flags[methodFlag]) {
+      throw errForbidden("errors.featureDisabled");
+    }
     const callArgs = [db, ...(exposed.actor ? [actor] : []), ...args] as never[];
     const result = await exposed.fn(...callArgs);
     return { status: 200, body: { ok: true, result } };

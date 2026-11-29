@@ -16,7 +16,7 @@ function daysLeftColor(n: number | null): string {
   if (n == null) return "text-faint";
   if (n <= 3) return "text-red";
   if (n <= 7) return "text-amber";
-  return "text-[#00D2FF]";
+  return "text-primary";
 }
 
 export function SummaryStats({ overview, outstandingMinor, loading }: SummaryStatsProps) {
@@ -37,7 +37,7 @@ export function SummaryStats({ overview, outstandingMinor, loading }: SummarySta
       <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <Cell
           label={t("members.statStatus")}
-          icon={<Activity className="size-4 text-[#0055FF]" />}
+          icon={<Activity className="size-4 text-primary" />}
           value={
             active ? (
               <Badge variant={subStatusMeta(t, "active").variant} dot>
@@ -50,7 +50,7 @@ export function SummaryStats({ overview, outstandingMinor, loading }: SummarySta
         />
         <Cell
           label={t("members.statDaysLeft")}
-          icon={<Calendar className="size-4 text-[#00D2FF]" />}
+          icon={<Calendar className="size-4 text-primary" />}
           value={
             active && overview?.nextSubDaysLeft != null ? (
               <span className={`text-base font-extrabold tabnum font-mono ${daysLeftColor(overview.nextSubDaysLeft)}`}>
@@ -63,7 +63,7 @@ export function SummaryStats({ overview, outstandingMinor, loading }: SummarySta
         />
         <Cell
           label={t("members.statVisitsLeft")}
-          icon={<Dumbbell className="size-4 text-purple-400" />}
+          icon={<Dumbbell className="size-4 text-subtle" />}
           value={
             sessionsLeft != null ? (
               <span className="text-base font-extrabold tabnum text-ink font-mono">{sessionsLeft}</span>

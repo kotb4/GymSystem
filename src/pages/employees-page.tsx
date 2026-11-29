@@ -22,6 +22,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useT } from "@/i18n";
 import { useToast } from "@/components/ui/toast";
 import { describeError } from "@/utils/app-error";
+import { cn } from "@/utils/cn";
 import { api, type PublicEmployee, type PublicUser, type SalaryType } from "@/api";
 import { formatMinor } from "@/core/money";
 import { todayKey } from "@/core/dates";
@@ -181,19 +182,19 @@ export function EmployeesPage() {
         <button
           type="button"
           onClick={() => setTab("employees")}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-xl border p-4 text-start transition-colors bg-panel ${
             activeTab === "employees"
-              ? "border-neon/60 bg-neon/10 shadow-sm shadow-neon/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong"
           }`}
         >
           <div className="flex items-center justify-between text-subtle">
-            <span className="text-xs font-semibold">{t("emp.kpiActiveEmployees")}</span>
-            <Users className="size-4 text-faint" />
+            <span className="text-xs font-medium">{t("emp.kpiActiveEmployees")}</span>
+            <Users className="size-4 text-subtle" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black tabnum text-ink">{stats.activeCount}</span>
-            <span className="text-xs text-subtle">{t("status.active")}</span>
+            <span className="text-2xl font-semibold tabnum text-white">{stats.activeCount}</span>
+            <span className="text-xs text-muted">{t("status.active")}</span>
           </div>
         </button>
 
@@ -201,22 +202,19 @@ export function EmployeesPage() {
         <button
           type="button"
           onClick={() => setTab("attendance")}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-xl border p-4 text-start transition-colors bg-panel ${
             activeTab === "attendance"
-              ? "border-emerald-500/60 bg-emerald-500/10 shadow-sm shadow-emerald-500/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong"
           }`}
         >
-          <div className="flex items-center justify-between text-emerald-400">
-            <span className="text-xs font-semibold">{t("emp.kpiOnDutyNow")}</span>
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500"></span>
-            </span>
+          <div className="flex items-center justify-between text-subtle">
+            <span className="text-xs font-medium">{t("emp.kpiOnDutyNow")}</span>
+            <span className="size-2 rounded-full bg-emerald-500"></span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black tabnum text-emerald-400">{stats.onDutyCount}</span>
-            <span className="text-xs text-emerald-400/80">{t("hr.statusWorking")}</span>
+            <span className="text-2xl font-semibold tabnum text-white">{stats.onDutyCount}</span>
+            <span className="text-xs text-muted">{t("hr.statusWorking")}</span>
           </div>
         </button>
 
@@ -224,18 +222,18 @@ export function EmployeesPage() {
         <button
           type="button"
           onClick={() => setTab("salary")}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-xl border p-4 text-start transition-colors bg-panel ${
             activeTab === "salary"
-              ? "border-neon/60 bg-neon/10 shadow-sm shadow-neon/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong"
           }`}
         >
-          <div className="flex items-center justify-between text-neon">
-            <span className="text-xs font-semibold">{t("emp.kpiMonthlyPayroll")}</span>
-            <Coins className="size-4 text-neon" />
+          <div className="flex items-center justify-between text-subtle">
+            <span className="text-xs font-medium">{t("emp.kpiMonthlyPayroll")}</span>
+            <Coins className="size-4 text-subtle" />
           </div>
           <div className="mt-1">
-            <span dir="ltr" className="text-xl font-black tabnum text-neon">
+            <span dir="ltr" className="text-xl font-semibold tabnum text-white">
               {formatMinor(stats.monthlyPayrollNetMinor)}
             </span>
           </div>
@@ -245,18 +243,18 @@ export function EmployeesPage() {
         <button
           type="button"
           onClick={() => setTab("advances")}
-          className={`flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 ${
+          className={`flex flex-col gap-1 rounded-xl border p-4 text-start transition-colors bg-panel ${
             activeTab === "advances"
-              ? "border-amber-500/60 bg-amber-500/10 shadow-sm shadow-amber-500/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong"
           }`}
         >
-          <div className="flex items-center justify-between text-amber-400">
-            <span className="text-xs font-semibold">{t("emp.kpiOpenAdvances")}</span>
-            <CreditCard className="size-4 text-amber-400" />
+          <div className="flex items-center justify-between text-subtle">
+            <span className="text-xs font-medium">{t("emp.kpiOpenAdvances")}</span>
+            <CreditCard className="size-4 text-subtle" />
           </div>
           <div className="mt-1">
-            <span dir="ltr" className="text-xl font-black tabnum text-amber-400">
+            <span dir="ltr" className="text-xl font-semibold tabnum text-white">
               {formatMinor(stats.openAdvancesMinor)}
             </span>
           </div>
@@ -266,19 +264,19 @@ export function EmployeesPage() {
         <button
           type="button"
           onClick={() => setTab("leaves")}
-          className={`col-span-2 flex flex-col gap-1 rounded-2xl border p-4 text-start transition-all duration-150 sm:col-span-1 ${
+          className={`col-span-2 flex flex-col gap-1 rounded-xl border p-4 text-start transition-colors bg-panel sm:col-span-1 ${
             activeTab === "leaves"
-              ? "border-purple-500/60 bg-purple-500/10 shadow-sm shadow-purple-500/10"
-              : "border-line bg-surface/80 hover:border-line hover:bg-surface"
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong"
           }`}
         >
-          <div className="flex items-center justify-between text-purple-400">
-            <span className="text-xs font-semibold">{t("emp.kpiPendingLeaves")}</span>
-            <CalendarDays className="size-4 text-purple-400" />
+          <div className="flex items-center justify-between text-subtle">
+            <span className="text-xs font-medium">{t("emp.kpiPendingLeaves")}</span>
+            <CalendarDays className="size-4 text-subtle" />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black tabnum text-purple-400">{stats.pendingLeavesCount}</span>
-            <span className="text-xs text-purple-400/80">{t("hr.leavePending")}</span>
+            <span className="text-2xl font-semibold tabnum text-white">{stats.pendingLeavesCount}</span>
+            <span className="text-xs text-muted">{t("hr.leavePending")}</span>
           </div>
         </button>
       </div>
@@ -287,20 +285,20 @@ export function EmployeesPage() {
       <Card>
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-9 place-items-center rounded-xl bg-neon/10 text-neon">
+            <div className="grid size-9 place-items-center rounded-xl bg-surface text-subtle">
               <Users className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-ink">{t("nav.employees")}</h2>
-              <p className="text-xs text-faint">إدارة الكادر البشري، الحضور والانصراف، الإجازات، ومسيرات الرواتب</p>
+              <h2 className="text-lg font-semibold text-white">{t("nav.employees")}</h2>
+              <p className="text-xs text-subtle">إدارة الكادر البشري، الحضور والانصراف، الإجازات، ومسيرات الرواتب</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {hasPermission("hr.employee_checkin") && (
               <Link to="/employee-checkin">
-                <Button variant="secondary" size="sm" className="border-neon/30 hover:border-neon text-neon">
-                  <Fingerprint className="size-4 text-neon" />
+                <Button variant="secondary" size="sm">
+                  <Fingerprint className="size-4" />
                   {t("nav.employeeCheckIn")}
                 </Button>
               </Link>
@@ -308,9 +306,9 @@ export function EmployeesPage() {
           </div>
         </div>
 
-        {/* Glass Capsule Tabs */}
-        <div className="border-t border-line/60 bg-surface/30 px-5 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Tab Strip */}
+        <div className="border-t border-line bg-surface p-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {capsuleTabs.map((ct) => {
               const active = activeTab === ct.value;
               const Icon = ct.icon;
@@ -319,22 +317,17 @@ export function EmployeesPage() {
                   key={ct.value}
                   type="button"
                   onClick={() => setTab(ct.value)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all duration-150 ${
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
                     active
-                      ? "bg-neon text-dark shadow-sm shadow-neon/30"
-                      : "border border-line bg-surface/60 text-subtle hover:border-line hover:bg-surface hover:text-ink"
-                  }`}
+                      ? "bg-panel text-white border border-line shadow-xs"
+                      : "border border-transparent text-subtle hover:text-white hover:bg-panel/50",
+                  )}
                 >
                   <Icon className="size-4 shrink-0" />
                   <span>{ct.label}</span>
                   {ct.badge !== undefined && (
-                    <span
-                      className={`tabnum rounded-full px-1.5 py-0.5 text-[10px] font-black ${
-                        active
-                          ? "bg-dark/20 text-dark"
-                          : ct.badgeColor ?? "bg-panel text-faint"
-                      }`}
-                    >
+                    <span className="tabnum rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] font-mono text-subtle">
                       {ct.badge}
                     </span>
                   )}

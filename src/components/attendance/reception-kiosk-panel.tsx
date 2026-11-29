@@ -72,7 +72,7 @@ export function ReceptionKioskPanel({
   onExternalBarcodeHandled,
 }: ReceptionKioskPanelProps) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -515,17 +515,14 @@ export function ReceptionKioskPanel({
       )}
     >
       {/* Top Kiosk Header / Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neon/30 bg-neon/[0.04] p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
         <div className="flex items-center gap-3">
-          <span className="relative flex size-3.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon opacity-75" />
-            <span className="relative inline-flex size-3.5 rounded-full bg-neon" />
-          </span>
+          <span className="size-2.5 rounded-full bg-emerald-500" />
           <div>
-            <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
               <span>{t("reception.autoKioskTitle")}</span>
               {isFullscreen && (
-                <span className="px-2 py-0.5 rounded-full bg-neon/15 border border-neon/30 text-neon text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-bold">
                   وضع ملء الشاشة المستقل
                 </span>
               )}
@@ -536,7 +533,7 @@ export function ReceptionKioskPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Toggle between Reader vs Camera */}
-          <div className="flex items-center rounded-xl border border-line bg-surface/80 p-0.5">
+          <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -544,9 +541,9 @@ export function ReceptionKioskPanel({
                 setCameraActive(false);
               }}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all",
+                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
                 scanMode === "reader"
-                  ? "bg-neon/15 text-neon shadow-sm"
+                  ? "bg-panel text-foreground border border-line shadow-xs"
                   : "text-subtle hover:text-foreground",
               )}
             >
@@ -560,9 +557,9 @@ export function ReceptionKioskPanel({
                 setCameraActive(true);
               }}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all",
+                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
                 scanMode === "camera"
-                  ? "bg-neon/15 text-neon shadow-sm"
+                  ? "bg-panel text-foreground border border-line shadow-xs"
                   : "text-subtle hover:text-foreground",
               )}
             >
@@ -594,7 +591,7 @@ export function ReceptionKioskPanel({
             >
               {cameraActive ? (
                 <>
-                  <Camera className="size-3.5 text-neon" />
+                  <Camera className="size-3.5 text-primary" />
                   <span>{t("reception.autoKioskCameraPause")}</span>
                 </>
               ) : (
@@ -613,9 +610,9 @@ export function ReceptionKioskPanel({
             size="sm"
             onClick={() => setSoundMuted((m) => !m)}
             title={soundMuted ? "تفعيل النغمات الصوتية" : "كتم النغمات الصوتية"}
-            className={cn("gap-1.5 border-line", !soundMuted && "border-neon/40 text-neon bg-neon/[0.08]")}
+            className={cn("gap-1.5 border-line", !soundMuted && "border-primary/30 text-primary bg-primary/10")}
           >
-            {soundMuted ? <VolumeX className="size-3.5 text-subtle" /> : <Volume2 className="size-3.5 text-neon" />}
+            {soundMuted ? <VolumeX className="size-3.5 text-subtle" /> : <Volume2 className="size-3.5 text-primary" />}
             <span className="hidden sm:inline">{soundMuted ? "صامت" : "صوت المسح"}</span>
           </Button>
 
@@ -626,7 +623,7 @@ export function ReceptionKioskPanel({
             size="sm"
             onClick={toggleFullscreen}
             title={isFullscreen ? "إنهاء ملء الشاشة (Esc)" : "وضع ملء الشاشة المستقل"}
-            className={cn("gap-1.5 border-line", isFullscreen ? "border-neon/50 bg-neon/15 text-neon font-bold shadow-glow-sm" : "hover:border-neon/30 hover:text-foreground")}
+            className={cn("gap-1.5 border-line", isFullscreen ? "border-primary/40 bg-primary/10 text-primary font-bold" : "hover:border-line hover:text-foreground")}
           >
             {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
             <span>{isFullscreen ? "إنهاء ملء الشاشة" : "ملء الشاشة"}</span>
@@ -747,19 +744,19 @@ export function ReceptionKioskPanel({
           {activeResult ? (
             <div
               className={cn(
-                "relative flex h-full flex-col justify-between rounded-2xl border p-5 transition-all shadow-md",
+                "relative flex h-full flex-col justify-between rounded-2xl border p-5 transition-colors shadow-sm",
                 activeResult.kind === "success"
-                  ? "border-neon/40 bg-neon/[0.06] shadow-glow-sm"
+                  ? "border-emerald-500/30 bg-emerald-500/[0.05]"
                   : activeResult.kind === "duplicate"
                     ? "border-amber/40 bg-amber/[0.06]"
                     : "border-red/40 bg-red/[0.06]",
               )}
             >
               <div>
-                {/* 20-Second Countdown Banner */}
+                {/* Countdown Banner */}
                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-line/60 pb-3.5">
                   <div className="flex items-center gap-2">
-                    <Clock className="size-4 text-neon animate-pulse" />
+                    <Clock className="size-4 text-primary" />
                     <span className="text-xs font-bold text-foreground">
                       {t("reception.autoKioskTimer", { seconds: String(countdown) })}
                     </span>
@@ -795,7 +792,7 @@ export function ReceptionKioskPanel({
                         className={cn(
                           "grid size-16 place-items-center rounded-2xl shadow-sm sm:size-20",
                           activeResult.kind === "success"
-                            ? "bg-neon/15 text-neon"
+                            ? "bg-emerald-500/15 text-emerald-400"
                             : activeResult.kind === "duplicate"
                               ? "bg-amber/15 text-amber"
                               : "bg-red/15 text-red",
@@ -959,16 +956,18 @@ export function ReceptionKioskPanel({
                         <span>{t("reception.viewProfile")}</span>
                       </Button>
 
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => onOpenWhatsApp(activeResult.memberId!)}
-                        className="gap-1.5 text-xs"
-                      >
-                        <MessageSquare className="size-3.5 text-emerald-400" />
-                        <span>{t("reception.sendWhatsApp")}</span>
-                      </Button>
+                      {isFeatureEnabled("featureWhatsappEnabled") && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onOpenWhatsApp(activeResult.memberId!)}
+                          className="gap-1.5 text-xs"
+                        >
+                          <MessageSquare className="size-3.5 text-emerald-400" />
+                          <span>{t("reception.sendWhatsApp")}</span>
+                        </Button>
+                      )}
 
                       {hasPermission("subscriptions.create") && (
                         <Button
@@ -976,7 +975,7 @@ export function ReceptionKioskPanel({
                           variant="secondary"
                           size="sm"
                           onClick={() => onRenewSub(activeResult.memberId!)}
-                          className="gap-1.5 text-xs border-neon/40 text-neon hover:bg-neon/10"
+                          className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10"
                         >
                           <CalendarPlus className="size-3.5" />
                           <span>{t("reception.renewSub")}</span>
@@ -1038,12 +1037,12 @@ export function ReceptionKioskPanel({
             </div>
           ) : (
             /* Idle Ready-To-Scan View */
-            <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3.5 rounded-2xl border border-line bg-panel p-8 text-center shadow-sm">
+            <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3.5 rounded-2xl border border-line bg-panel p-8 text-center shadow-xs">
               <span
                 aria-hidden
-                className="grid size-16 animate-pulse place-items-center rounded-2xl border border-neon/30 bg-neon/10 text-neon shadow-glow-sm"
+                className="grid size-14 place-items-center rounded-2xl border border-line bg-raised text-primary"
               >
-                <ScanLine className="size-8" />
+                <ScanLine className="size-7" />
               </span>
               <div>
                 <h3 className="text-base font-bold text-foreground">

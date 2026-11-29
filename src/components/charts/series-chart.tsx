@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
+import { useT } from "@/i18n";
 import { formatNumber } from "@/services/format";
 
 export interface SeriesDataset {
@@ -74,6 +75,8 @@ export function SeriesChart({ series, className }: SeriesChartProps) {
 
       <div className="relative min-w-0 flex-1">
         <svg
+          role="img"
+          aria-label={series.map((s) => s.label).join(" — ") || "Chart"}
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           className="block h-[200px] w-full"
@@ -141,7 +144,36 @@ export function SeriesChart({ series, className }: SeriesChartProps) {
             </span>
           ))}
         </div>
+        <SeriesChartTable series={series} />
       </div>
     </div>
+  );
+}
+
+function SeriesChartTable({ series }: { series: SeriesDataset[] }) {
+  const t = useT();
+  const points = series[0]?.points ?? [];
+  return (
+    <table className="visually-hidden">
+      <caption>{series.map((s) => s.label).join(" — ") || t("charts.seriesLabel")}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t("charts.periodColumn")}</th>
+          {series.map((s) => (
+            <th key={s.label} scope="col">{s.label}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {points.map((p, i) => (
+          <tr key={i}>
+            <td>{p.label}</td>
+            {series.map((s) => (
+              <td key={s.label}>{formatNumber(s.points[i]?.value ?? 0)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

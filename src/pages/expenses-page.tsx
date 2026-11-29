@@ -333,10 +333,10 @@ export function ExpensesPage() {
       </div>
 
       {highlightId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-neon/40 bg-neon/10 text-xs font-semibold text-neon shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-primary/30 bg-primary/10 text-xs font-medium text-primary">
           <div className="flex items-center gap-2">
-            <Info className="size-4 shrink-0 text-neon" />
-            <span className="size-2 rounded-full bg-neon animate-pulse" />
+            <Info className="size-4 shrink-0 text-primary" />
+            <span className="size-1.5 rounded-full bg-primary" />
             <span>
               عرض تفاصيل المصروف المسجل لتغطية عجز تسليم الوردية (المعرف: <span className="font-mono text-white">{highlightId.slice(0, 8)}...</span>)
             </span>

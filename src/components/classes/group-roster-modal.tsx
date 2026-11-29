@@ -30,10 +30,11 @@ interface Props {
 
 export function GroupRosterModal({ open, onClose, gymClass, onAttendanceChanged }: Props) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const canCheckIn = hasPermission("classes.checkin");
   const canSubscribe = hasPermission("subscriptions.create");
+  const whatsappFeatureEnabled = isFeatureEnabled("featureWhatsappEnabled");
 
   const [members, setMembers] = useState<EnrolledClassMember[]>([]);
   const [loading, setLoading] = useState(false);
@@ -342,7 +343,7 @@ export function GroupRosterModal({ open, onClose, gymClass, onAttendanceChanged 
 
                     {/* Actions: Direct Checkin & WhatsApp */}
                     <div className="flex items-center gap-2">
-                      {(m.emergencyContactPhone || m.phone) && (
+                      {(m.emergencyContactPhone || m.phone) && whatsappFeatureEnabled && (
                         <a
                           href={
                             buildWhatsAppDirectUrl(

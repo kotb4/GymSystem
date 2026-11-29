@@ -224,6 +224,11 @@ export async function sendOwnerHandoverDeficitAlert(
       return { ok: false, skipped: true, error: "no_owner_phone" };
     }
 
+    const whatsappFeatureEnabled = (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0";
+    if (!whatsappFeatureEnabled) {
+      return { ok: false, skipped: true, error: "feature_disabled" };
+    }
+
     const proc = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } };
     const isMock = proc.process?.env?.GYM_CRM_MOCK === "1";
     const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";

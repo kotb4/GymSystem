@@ -63,7 +63,7 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
-  const { actor, user, hasPermission } = useAuth();
+  const { actor, user, hasPermission, isFeatureEnabled } = useAuth();
   const { request: requestLogout, dialog: logoutDialog } = useLogoutFlow();
   const { toast } = useToast();
   const [notifs, setNotifs] = useState<AppNotification[]>([]);
@@ -102,16 +102,24 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
 
   const fetchOperationalData = useCallback(() => {
     if (!actor) return;
-    api.attendance
-      .liveOccupants()
-      .then((res) => setLiveOccupants(res.totalNow))
-      .catch(() => {});
+    if (isFeatureEnabled("featureAttendanceEnabled")) {
+      api.attendance
+        .liveOccupants()
+        .then((res) => setLiveOccupants(res.totalNow))
+        .catch(() => {});
+    } else {
+      setLiveOccupants(null);
+    }
 
-    api.cash
-      .openSession()
-      .then(setCurrentCashSession)
-      .catch(() => {});
-  }, [actor]);
+    if (isFeatureEnabled("featureTreasuryEnabled")) {
+      api.cash
+        .openSession()
+        .then(setCurrentCashSession)
+        .catch(() => {});
+    } else {
+      setCurrentCashSession(null);
+    }
+  }, [actor, isFeatureEnabled]);
 
   useEffect(() => {
     fetchOperationalData();
@@ -246,7 +254,7 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
       <div className="flex-1" />
 
       {/* Live Gym Occupancy Pill */}
-      {liveOccupants !== null && liveOccupants > 0 && (
+      {isFeatureEnabled("featureAttendanceEnabled") && liveOccupants !== null && liveOccupants > 0 && (
         <Tooltip content="اضغط للانتقال إلى شاشة الاستقبال والحضور" side="bottom">
           <Link
             to="/attendance"
@@ -260,7 +268,7 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav?: () => void } = {
       )}
 
       {/* Live Cashier Shift Pill */}
-      {hasPermission("payments.view") && (
+      {isFeatureEnabled("featureTreasuryEnabled") && hasPermission("payments.view") && (
         <Tooltip content={currentCashSession ? `وردية الخزينة #${currentCashSession.closingNo || 1} مفتوحة` : "الخزينة: لا توجد وردية مفتوحة حالياً"} side="bottom">
           <Link
             to="/treasury"

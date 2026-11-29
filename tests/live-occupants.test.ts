@@ -146,10 +146,11 @@ describe("Live Gym Occupants & Dynamic Workout Countdown", () => {
     });
 
     // Insert an attendance record from 60 minutes ago (exceeding 45 mins)
-    const now = new Date();
+    // Compute the actual instant one hour ago (midnight-safe; never build the
+    // stamp by subtracting 1 from the current hour — that yields "-1" at 00:xx).
+    const anHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const pad = (n: number) => String(n).padStart(2, "0");
-    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    const checkinTimeAgo = `${today} ${pad(now.getHours() - 1)}:${pad(now.getMinutes())}:00`;
+    const checkinTimeAgo = `${anHourAgo.getFullYear()}-${pad(anHourAgo.getMonth() + 1)}-${pad(anHourAgo.getDate())} ${pad(anHourAgo.getHours())}:${pad(anHourAgo.getMinutes())}:00`;
 
     db.run(
       "INSERT INTO attendance (id, member_id, checkin_at, created_by) VALUES (?, ?, ?, ?)",

@@ -79,7 +79,7 @@ export function TreasuryPage() {
             type="button"
             variant="secondary"
             onClick={() => setZReportOpen(true)}
-            className="border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 font-bold gap-2 cursor-pointer h-10 shadow-md shadow-amber-500/10"
+            className="border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 font-bold gap-2 cursor-pointer h-10"
           >
             <LockKeyhole className="size-4 text-amber-400" />
             <span>تقفيل الوردية (Z-Report)</span>
@@ -87,7 +87,7 @@ export function TreasuryPage() {
         )}
       </section>
 
-      {/* Real-time Payment Methods Distribution Ribbon (كاش، انستاباي، فيزا، محفظة...) */}
+      {/* Real-time Payment Methods Distribution Ribbon */}
       <PaymentMethodsBreakdownRibbon
         selectedMethod={selectedMethod}
         onSelectMethod={(method) => {
@@ -104,8 +104,8 @@ export function TreasuryPage() {
         onClose={() => setZReportOpen(false)}
       />
 
-      {/* Strip 4: Glass Capsule Sub-Tabs */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.08] bg-panel/75 p-2 backdrop-blur-xl shadow-lg shadow-black/20">
+      {/* Sub-Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-panel p-1.5">
         {subTabs.map((st) => {
           const isActive = activeTab === st.value;
           const Icon = st.icon;
@@ -115,13 +115,13 @@ export function TreasuryPage() {
               type="button"
               onClick={() => setActiveTab(st.value as TreasuryTab)}
               className={cn(
-                "group flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200 cursor-pointer",
+                "group flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
                 isActive
-                  ? "bg-neon/15 border border-neon/60 text-white shadow-[0_0_12px_rgba(57,255,20,0.25)]"
+                  ? "bg-surface border border-line text-foreground shadow-xs"
                   : "border border-transparent text-subtle hover:text-white hover:bg-surface/60",
               )}
             >
-              <Icon className={cn("size-4 transition-transform group-hover:scale-110", isActive ? "text-neon" : "text-subtle")} />
+              <Icon className={cn("size-4", isActive ? "text-primary" : "text-subtle")} />
               <span>{st.label}</span>
             </button>
           );

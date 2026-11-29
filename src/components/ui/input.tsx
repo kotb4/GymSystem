@@ -13,7 +13,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 const baseControl =
-  "h-10 w-full rounded-xl border bg-panel px-3.5 text-sm text-ink placeholder:text-faint transition-colors duration-150 outline-none focus:ring-2 disabled:opacity-50";
+  "min-h-10 [@media(pointer:coarse)]:min-h-12 [@media(pointer:coarse)]:text-base w-full rounded-xl border bg-panel px-3.5 text-sm text-ink placeholder:text-faint transition-colors duration-150 outline-none focus:ring-2 disabled:opacity-50 user-invalid:border-red/70 user-invalid:ring-red/15";
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, icon, className, id, ...rest }, ref) => {

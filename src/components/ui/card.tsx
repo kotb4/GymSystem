@@ -9,8 +9,8 @@ export function Card({ interactive = false, className, ...rest }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/[0.07] bg-panel/95 shadow-card backdrop-blur-sm transition-all duration-200",
-        interactive && "hover:-translate-y-0.5 hover:border-white/[0.14] hover:shadow-pop",
+        "rounded-2xl border border-line bg-panel shadow-card transition-colors duration-150",
+        interactive && "hover:border-line-strong hover:bg-raised/70 cursor-pointer",
         className
       )}
       {...rest}
@@ -28,10 +28,10 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
       <div>
-        <h3 className="text-[15px] font-bold text-ink">{title}</h3>
-        {description && <p className="mt-0.5 text-xs text-faint">{description}</p>}
+        <h3 className="text-sm sm:text-[15px] font-bold text-ink">{title}</h3>
+        {description && <p className="mt-0.5 text-xs text-subtle">{description}</p>}
       </div>
       {action}
     </div>

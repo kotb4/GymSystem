@@ -108,7 +108,7 @@ export function ClassesPage({ initialTab }: { initialTab?: string } = {}) {
             <Button
               size="sm"
               onClick={() => setCreatePlanOpen(true)}
-              className="bg-primary text-white font-bold shadow-glow-sm gap-1.5 text-xs"
+              className="bg-primary text-white font-medium gap-1.5 text-xs"
             >
               <Plus className="size-4" />
               <span>إضافة باقة أكاديمية جديدة</span>
@@ -123,21 +123,21 @@ export function ClassesPage({ initialTab }: { initialTab?: string } = {}) {
           type="button"
           onClick={() => onTabChange("classes")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "p-3.5 rounded-xl border text-start transition-colors cursor-pointer bg-panel",
             active === "classes"
-              ? "border-amber-500/60 bg-amber-500/10 shadow-sm shadow-amber-500/10"
-              : "border-amber-500/15 bg-gradient-to-br from-panel to-amber-500/5 hover:border-amber-500/30",
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-subtle">إجمالي الأكاديميات</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-amber-500/10 text-amber-400">
+            <span className="grid size-7 place-items-center rounded-lg bg-surface text-subtle">
               <Trophy className="size-4" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-white tabnum">{metrics.totalClasses}</span>
-            <span className="text-[10px] text-faint">نشاط مسجل</span>
+            <span className="text-2xl font-semibold text-white tabnum">{metrics.totalClasses}</span>
+            <span className="text-[10px] text-muted">نشاط مسجل</span>
           </div>
         </button>
 
@@ -145,67 +145,61 @@ export function ClassesPage({ initialTab }: { initialTab?: string } = {}) {
           type="button"
           onClick={() => onTabChange("schedule")}
           className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
+            "p-3.5 rounded-xl border text-start transition-colors cursor-pointer bg-panel",
             active === "schedule"
-              ? "border-neon/60 bg-neon/10 shadow-sm shadow-neon/10"
-              : "border-neon/20 bg-gradient-to-br from-panel to-neon/5 hover:border-neon/40",
+              ? "border-primary/50 text-white"
+              : "border-line hover:border-line-strong",
           )}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-subtle">حصص اليوم المجدولة</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-neon/15 text-neon">
+            <span className="grid size-7 place-items-center rounded-lg bg-surface text-subtle">
               <CalendarDays className="size-4" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-neon tabnum">{metrics.todaySessions}</span>
-            <span className="text-[10px] text-faint">جلسة اليوم</span>
+            <span className="text-2xl font-semibold text-white tabnum">{metrics.todaySessions}</span>
+            <span className="text-[10px] text-muted">جلسة اليوم</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onTabChange("classes")}
-          className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
-            "border-emerald-500/15 bg-gradient-to-br from-panel to-emerald-500/5 hover:border-emerald-500/40",
-          )}
+          className="p-3.5 rounded-xl border border-line bg-panel text-start hover:border-line-strong transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-subtle">تستهلك رصيد اشتراكات</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-emerald-500/10 text-emerald-400">
+            <span className="grid size-7 place-items-center rounded-lg bg-surface text-subtle">
               <CheckCircle2 className="size-4" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-white tabnum">{metrics.consumesSessions}</span>
-            <span className="text-[10px] text-faint">حصة مرتبطة</span>
+            <span className="text-2xl font-semibold text-white tabnum">{metrics.consumesSessions}</span>
+            <span className="text-[10px] text-muted">حصة مرتبطة</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onTabChange("schedule")}
-          className={cn(
-            "p-3.5 rounded-2xl border text-start transition-all duration-200 cursor-pointer",
-            "border-cyan-500/15 bg-gradient-to-br from-panel to-cyan-500/5 hover:border-cyan-500/40",
-          )}
+          className="p-3.5 rounded-xl border border-line bg-panel text-start hover:border-line-strong transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-subtle">السعة الاستيعابية</span>
-            <span className="grid size-7 place-items-center rounded-lg bg-cyan-500/10 text-cyan-400">
+            <span className="grid size-7 place-items-center rounded-lg bg-surface text-subtle">
               <Users className="size-4" />
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-white tabnum">{metrics.totalCapacity}</span>
-            <span className="text-[10px] text-faint">متدرب كحد أقصى</span>
+            <span className="text-2xl font-semibold text-white tabnum">{metrics.totalCapacity}</span>
+            <span className="text-[10px] text-muted">متدرب كحد أقصى</span>
           </div>
         </button>
       </div>
 
-      {/* Glass Capsule Tabs */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/60 bg-panel/70 p-2 backdrop-blur-xl shadow-lg shadow-black/20">
+      {/* Clean Segmented Tab Strip */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
         {items.map((item) => {
           const isActive = active === item.value;
           const Icon = item.icon;
@@ -215,21 +209,16 @@ export function ClassesPage({ initialTab }: { initialTab?: string } = {}) {
               type="button"
               onClick={() => onTabChange(item.value)}
               className={cn(
-                "group relative flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200",
+                "flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
                 isActive
-                  ? "bg-gradient-to-r from-amber-500/20 via-amber-500/15 to-transparent text-white border border-amber-500/50 shadow-md shadow-amber-500/10"
-                  : "text-subtle hover:text-white hover:bg-surface/60 border border-transparent",
+                  ? "bg-panel text-white border border-line shadow-xs"
+                  : "text-subtle hover:text-white hover:bg-panel/50 border border-transparent",
               )}
             >
-              <Icon
-                className={cn(
-                  "size-4 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-amber-400" : "text-subtle",
-                )}
-              />
+              <Icon className={cn("size-4", isActive ? "text-primary" : "text-subtle")} />
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="ms-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
+                <span className="ms-1 rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] font-mono text-subtle">
                   {item.badge}
                 </span>
               )}

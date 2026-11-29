@@ -17,7 +17,6 @@ import {
   ReceiptText,
   RefreshCw,
   ScanLine,
-  Sparkles,
   Trash2,
   TrendingUp,
   UserPlus,
@@ -66,7 +65,7 @@ function bucketLabel(key: string, bucket: string): string {
 
 export function DashboardPage() {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
 
   // Active top view tab
   const [activeView, setActiveView] = useState<DashboardView>("pulse");
@@ -107,8 +106,8 @@ export function DashboardPage() {
     [customFrom, customTo],
   );
 
-  const canViewStore = hasPermission("store.view");
-  const canViewClasses = hasPermission("classes.view");
+  const canViewStore = hasPermission("store.view") && isFeatureEnabled("featurePosEnabled");
+  const canViewClasses = hasPermission("classes.view") && isFeatureEnabled("featureClassesEnabled");
 
   const refreshAll = async () => {
     if (!actor) return;
@@ -122,14 +121,14 @@ export function DashboardPage() {
           .catch((err) => console.error(err)),
         loadAnnouncements(),
       ];
-      if (hasPermission("subscriptions.view")) {
+      if (hasPermission("subscriptions.view") && isFeatureEnabled("featureSubscriptionsEnabled")) {
         promises.push(api.dashboard.expiring(7).then(setExpiring).catch((err) => console.error(err)));
       }
-      if (hasPermission("payments.view")) {
+      if (hasPermission("payments.view") && isFeatureEnabled("featureTreasuryEnabled")) {
         promises.push(api.dashboard.operational().then(setOperational).catch((err) => console.error(err)));
         promises.push(api.cash.openSession().then(setOpenCashSession).catch((err) => console.error(err)));
       }
-      if (hasPermission("members.view")) {
+      if (hasPermission("members.view") && isFeatureEnabled("featureMembersEnabled")) {
         promises.push(api.dashboard.birthdays(selectedBranch).then(setBirthdays).catch((err) => console.error(err)));
       }
       if (canViewStore) {
@@ -150,9 +149,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     void refreshAll();
-  }, [actor, hasPermission, selectedBranch, rangeKey, customRange]);
-
-  const greeting = new Date().getHours() < 12 ? t("dashboard.morning") : t("dashboard.evening");
+  }, [actor, hasPermission, isFeatureEnabled, selectedBranch, rangeKey, customRange]);
 
   const finance = overview?.finance ?? null;
   const growth = overview?.growth ?? null;
@@ -165,10 +162,10 @@ export function DashboardPage() {
       value: p.revenueMinor,
     }));
     return [
-      { label: t("dashboard.kpiRevenue"), color: "#39FF88", points },
+      { label: t("dashboard.kpiRevenue"), color: "#0055ff", points },
       {
         label: t("dashboard.kpiExpenses"),
-        color: "#22D3EE",
+        color: "#64748b",
         points: overview.series.map((p) => ({
           label: bucketLabel(p.key, overview.bucket),
           value: p.expensesMinor,
@@ -182,7 +179,7 @@ export function DashboardPage() {
     return [
       {
         label: t("dashboard.kpiAttendance"),
-        color: "#39FF88",
+        color: "#0055ff",
         points: overview.series.map((p) => ({
           label: bucketLabel(p.key, overview.bucket),
           value: p.checks,
@@ -190,7 +187,7 @@ export function DashboardPage() {
       },
       {
         label: t("dashboard.kpiNewMembers"),
-        color: "#A78BFA",
+        color: "#94a3b8",
         points: overview.series.map((p) => ({
           label: bucketLabel(p.key, overview.bucket),
           value: p.newMembers,
@@ -199,25 +196,38 @@ export function DashboardPage() {
     ];
   }, [growth, overview, t]);
 
-  const VIEW_TABS: Array<{ value: DashboardView; label: string }> = [
-    { value: "pulse", label: "⚡ نبض الجيم اليوم (الرئيسي)" },
-    { value: "finance", label: "💰 المالية والأرباح" },
-    { value: "operations", label: "📈 حركة الصالة والنمو" },
-  ];
+  const VIEW_TABS = useMemo<Array<{ value: DashboardView; label: string }>>(() => {
+    const tabs: Array<{ value: DashboardView; label: string }> = [
+      { value: "pulse", label: "نبض اليوم" },
+    ];
+    if (isFeatureEnabled("featureTreasuryEnabled")) {
+      tabs.push({ value: "finance", label: "المالية والأرباح" });
+    }
+    if (isFeatureEnabled("featureAttendanceEnabled") || isFeatureEnabled("featureMembersEnabled")) {
+      tabs.push({ value: "operations", label: "حركة الصالة والنمو" });
+    }
+    return tabs;
+  }, [isFeatureEnabled]);
+
+  useEffect(() => {
+    if (!VIEW_TABS.some((tab) => tab.value === activeView)) {
+      setActiveView("pulse");
+    }
+  }, [VIEW_TABS, activeView]);
 
   return (
-    <div className="space-y-5">
-      {/* 1. Header with Greeting, Fast Refresh & Smart View Switcher */}
+    <div className="space-y-6">
+      {/* 1. Header with Contextual Title, Fast Refresh & Branch Selector */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">{greeting}</h2>
-            <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">لوحة التحكم المركزية</h2>
+            <span className="size-2 rounded-full bg-emerald-500" title="النظام متصل ونشط" />
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-subtle">
             {formatFullHeading(new Date())}
             {lastRefreshTime && (
-              <span className="ms-2 text-slate-500 font-mono">
+              <span className="ms-2 text-muted font-mono">
                 (آخر تحديث: {lastRefreshTime})
               </span>
             )}
@@ -230,19 +240,21 @@ export function DashboardPage() {
             variant="secondary"
             onClick={refreshAll}
             disabled={refreshing}
-            className="gap-1.5 text-xs h-9 px-3 border-white/10"
+            className="gap-1.5 text-xs h-9 px-3"
             title={t("dashboard.refreshLive")}
           >
-            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin text-[#00D2FF]")} />
+            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin text-primary")} />
             <span className="hidden sm:inline">{t("dashboard.refreshLive")}</span>
           </Button>
 
-          <BranchFilter
-            value={selectedBranch}
-            onChange={setSelectedBranch}
-            allLabel={t("dashboard.allBranches")}
-            label={t("dashboard.branchFilter")}
-          />
+          {isFeatureEnabled("featureMultibranchEnabled") && (
+            <BranchFilter
+              value={selectedBranch}
+              onChange={setSelectedBranch}
+              allLabel={t("dashboard.allBranches")}
+              label={t("dashboard.branchFilter")}
+            />
+          )}
         </div>
       </section>
 
@@ -250,7 +262,7 @@ export function DashboardPage() {
       <SystemHealthCard />
 
       {/* Smart View Navigation Tabs */}
-      <div className="border-b border-white/[0.08] pb-3">
+      <div className="border-b border-line pb-3">
         <Tabs
           items={VIEW_TABS}
           value={activeView}
@@ -262,23 +274,22 @@ export function DashboardPage() {
       {/* VIEW 1: PULSE (نبض الجيم اليوم - البساطة والتشغيل المباشر)       */}
       {/* ============================================================== */}
       {activeView === "pulse" && (
-        <div className="space-y-5 animate-in fade-in duration-200">
+        <div className="space-y-6 animate-in fade-in duration-150">
           {/* Active Cash Shift Banner */}
-          {hasPermission("payments.view") && (
+          {hasPermission("payments.view") && isFeatureEnabled("featureTreasuryEnabled") && (
             <section>
               {openCashSession ? (
-                <div className="p-3.5 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-transparent flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div className="p-4 rounded-xl border border-line bg-panel flex flex-wrap items-center justify-between gap-3 shadow-card">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="relative flex size-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full size-3 bg-emerald-400" />
+                    <span className="relative flex size-2.5">
+                      <span className="relative inline-flex rounded-full size-2.5 bg-emerald-500" />
                     </span>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-white">{t("dashboard.shiftActiveTitle")}</span>
                         <Badge variant="success" className="text-[10px] py-0 px-2">مفتوحة</Badge>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle mt-0.5">
                         <span>{t("dashboard.shiftOpener", { name: openCashSession.openedByName })}</span>
                         <span>•</span>
                         <span>{t("dashboard.shiftOpenedAt", { time: formatTime(openCashSession.openedAt) })}</span>
@@ -289,22 +300,22 @@ export function DashboardPage() {
                   </div>
                   <Link to="/treasury">
                     <Button size="sm" variant="secondary" className="text-xs gap-1.5 h-8">
-                      <Banknote className="size-3.5 text-emerald-400" />
+                      <Banknote className="size-3.5 text-subtle" />
                       <span>إدارة الخزينة والوردية</span>
                     </Button>
                   </Link>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 flex flex-wrap items-center justify-between gap-3 shadow-card">
                   <div className="flex items-center gap-2.5">
-                    <AlertTriangle className="size-5 text-amber-400 shrink-0" />
+                    <AlertTriangle className="size-4 text-amber-400 shrink-0" />
                     <div>
                       <h4 className="text-xs font-bold text-white">{t("dashboard.shiftClosedTitle")}</h4>
-                      <p className="text-xs text-slate-400">{t("dashboard.shiftClosedSubtitle")}</p>
+                      <p className="text-xs text-subtle">{t("dashboard.shiftClosedSubtitle")}</p>
                     </div>
                   </div>
                   <Link to="/treasury">
-                    <Button size="sm" className="bg-amber-400 text-black hover:bg-amber-300 font-bold text-xs gap-1 h-8">
+                    <Button size="sm" className="bg-amber-500 text-black hover:bg-amber-400 font-medium text-xs gap-1 h-8">
                       <Plus className="size-3.5" />
                       {t("dashboard.openShiftNow")}
                     </Button>
@@ -315,132 +326,155 @@ export function DashboardPage() {
           )}
 
           {/* 4 Core Hero Pulse KPI Cards */}
-          <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
-            {/* KPI 1: Net Cash Flow Today */}
-            <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-[#0A131A] to-[#0A1017] p-4.5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">{t("dashboard.kpiNetIncomeTitle")}</span>
-                <span className="size-8 rounded-xl bg-emerald-500/20 text-emerald-400 grid place-items-center">
-                  <Banknote className="size-4" />
-                </span>
-              </div>
-              <div>
-                <p className="text-2xl font-black text-white tabnum">
-                  {finance ? formatMinor(finance.net.current) : formatMinor(0)}
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {t("dashboard.kpiNetIncomeSubtitle")}
-                </p>
-              </div>
-            </div>
-
-            {/* KPI 2: Attendance Today + Live Occupancy */}
-            <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-500/15 via-[#0A131F] to-[#0A1017] p-4.5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">حضور الصالة اليوم</span>
-                <span className="size-8 rounded-xl bg-cyan-500/20 text-cyan-400 grid place-items-center">
-                  <ScanLine className="size-4" />
-                </span>
-              </div>
-              <div>
-                <div className="flex items-baseline gap-2">
-                  <p className="text-2xl font-black text-white tabnum">{formatNumber(stats.checkinsToday)}</p>
-                  <span className="text-xs text-slate-400 font-semibold">زيارة اليوم</span>
+          {(isFeatureEnabled("featureTreasuryEnabled") ||
+            isFeatureEnabled("featureAttendanceEnabled") ||
+            isFeatureEnabled("featureSubscriptionsEnabled")) && (
+            <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
+              {/* KPI 1: Net Cash Flow Today */}
+              {isFeatureEnabled("featureTreasuryEnabled") && (
+                <div className="rounded-2xl border border-line bg-panel p-4.5 shadow-card hover:border-line-strong transition-colors space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-subtle">{t("dashboard.kpiNetIncomeTitle")}</span>
+                    <span className="size-8 rounded-xl bg-white/[0.04] text-slate-300 border border-white/[0.08] grid place-items-center">
+                      <Banknote className="size-4" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-extrabold text-white tabnum">
+                      {finance ? formatMinor(finance.net.current) : formatMinor(0)}
+                    </p>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      {t("dashboard.kpiNetIncomeSubtitle")}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-emerald-400 font-bold">
-                  <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{stats.occupancyNow} متواجد الآن بالصالة</span>
+              )}
+
+              {/* KPI 2: Attendance Today + Live Occupancy */}
+              {isFeatureEnabled("featureAttendanceEnabled") && (
+                <div className="rounded-2xl border border-line bg-panel p-4.5 shadow-card hover:border-line-strong transition-colors space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-subtle">حضور الصالة اليوم</span>
+                    <span className="size-8 rounded-xl bg-white/[0.04] text-slate-300 border border-white/[0.08] grid place-items-center">
+                      <ScanLine className="size-4" />
+                    </span>
+                  </div>
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <p className="text-2xl font-extrabold text-white tabnum">{formatNumber(stats.checkinsToday)}</p>
+                      <span className="text-xs text-subtle">زيارة اليوم</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-emerald-400 font-medium">
+                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                      <span>{stats.occupancyNow} متواجد الآن بالصالة</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              )}
 
-            {/* KPI 3: Active Subscriptions & Members */}
-            <div className="rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-500/15 via-[#130E1F] to-[#0A1017] p-4.5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">الاشتراكات السارية</span>
-                <span className="size-8 rounded-xl bg-purple-500/20 text-purple-400 grid place-items-center">
-                  <CreditCard className="size-4" />
-                </span>
-              </div>
-              <div>
-                <p className="text-2xl font-black text-white tabnum">{formatNumber(stats.activeSubscriptions)}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  من إجمالي {formatNumber(stats.totalMembers)} عضو مسجل
-                </p>
-              </div>
-            </div>
+              {/* KPI 3: Active Subscriptions & Members */}
+              {isFeatureEnabled("featureSubscriptionsEnabled") && (
+                <div className="rounded-2xl border border-line bg-panel p-4.5 shadow-card hover:border-line-strong transition-colors space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-subtle">الاشتراكات السارية</span>
+                    <span className="size-8 rounded-xl bg-white/[0.04] text-slate-300 border border-white/[0.08] grid place-items-center">
+                      <CreditCard className="size-4" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-extrabold text-white tabnum">{formatNumber(stats.activeSubscriptions)}</p>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      من إجمالي {formatNumber(stats.totalMembers)} عضو مسجل
+                    </p>
+                  </div>
+                </div>
+              )}
 
-            {/* KPI 4: Expiring Alert */}
-            <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 via-[#1F170A] to-[#0A1017] p-4.5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">تنبيهات التجديد</span>
-                <span className="size-8 rounded-xl bg-amber-500/20 text-amber-400 grid place-items-center">
-                  <CalendarDays className="size-4" />
-                </span>
-              </div>
-              <div>
-                <p className="text-2xl font-black text-amber-400 tabnum">{formatNumber(expiring.length)}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  اشتراكات تنتهي خلال 7 أيام للمتابعة
-                </p>
-              </div>
-            </div>
-          </section>
+              {/* KPI 4: Expiring Alert */}
+              {isFeatureEnabled("featureSubscriptionsEnabled") && (
+                <div className="rounded-2xl border border-line bg-panel p-4.5 shadow-card hover:border-line-strong transition-colors space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-subtle">تنبيهات التجديد</span>
+                    <span className="size-8 rounded-xl bg-white/[0.04] text-slate-300 border border-white/[0.08] grid place-items-center">
+                      <CalendarDays className="size-4" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-extrabold text-white tabnum">{formatNumber(expiring.length)}</p>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      اشتراكات تنتهي خلال 7 أيام للمتابعة
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Quick Action Dock */}
-          <section className="rounded-2xl border border-white/[0.08] bg-panel/80 p-4 backdrop-blur-md">
-            <p className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-[#00D2FF]" />
-              <span>إجراءات التشغيل السريعة الأكثر طلباً:</span>
+          <section className="rounded-xl border border-line bg-panel p-4">
+            <p className="text-xs font-medium text-subtle mb-3">
+              إجراءات تشغيل سريعة
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <Link
-                to="/attendance"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.03] hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/40 border border-white/[0.07] text-xs font-bold text-slate-300 transition-all shadow-sm"
-              >
-                <ScanLine className="size-4 text-emerald-400" />
-                <span>تسجيل حضور</span>
-              </Link>
+              {isFeatureEnabled("featureAttendanceEnabled") && (
+                <Link
+                  to="/attendance"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-surface hover:bg-raised border border-line hover:border-line-strong text-xs font-medium text-slate-200 transition-colors"
+                >
+                  <ScanLine className="size-3.5 text-subtle" />
+                  <span>تسجيل حضور</span>
+                </Link>
+              )}
 
-              <Link
-                to="/subscriptions"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.03] hover:bg-cyan-500/15 hover:text-cyan-400 hover:border-cyan-500/40 border border-white/[0.07] text-xs font-bold text-slate-300 transition-all shadow-sm"
-              >
-                <CreditCard className="size-4 text-cyan-400" />
-                <span>اشتراك جديد</span>
-              </Link>
+              {isFeatureEnabled("featureSubscriptionsEnabled") && (
+                <Link
+                  to="/subscriptions"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-surface hover:bg-raised border border-line hover:border-line-strong text-xs font-medium text-slate-200 transition-colors"
+                >
+                  <CreditCard className="size-3.5 text-subtle" />
+                  <span>اشتراك جديد</span>
+                </Link>
+              )}
 
-              <Link
-                to="/payments"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.03] hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/40 border border-white/[0.07] text-xs font-bold text-slate-300 transition-all shadow-sm"
-              >
-                <Banknote className="size-4 text-emerald-400" />
-                <span>تسجيل دفعة</span>
-              </Link>
+              {isFeatureEnabled("featureTreasuryEnabled") && (
+                <Link
+                  to="/payments"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-surface hover:bg-raised border border-line hover:border-line-strong text-xs font-medium text-slate-200 transition-colors"
+                >
+                  <Banknote className="size-3.5 text-subtle" />
+                  <span>تسجيل دفعة</span>
+                </Link>
+              )}
 
-              <Link
-                to="/quick-sessions"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.03] hover:bg-amber-500/15 hover:text-amber-400 hover:border-amber-500/40 border border-white/[0.07] text-xs font-bold text-slate-300 transition-all shadow-sm"
-              >
-                <Zap className="size-4 text-amber-400" />
-                <span>حصة سريعة</span>
-              </Link>
+              {isFeatureEnabled("featureAttendanceEnabled") && (
+                <Link
+                  to="/quick-sessions"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-surface hover:bg-raised border border-line hover:border-line-strong text-xs font-medium text-slate-200 transition-colors"
+                >
+                  <Zap className="size-3.5 text-subtle" />
+                  <span>حصة سريعة</span>
+                </Link>
+              )}
 
-              <Link
-                to="/members"
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.03] hover:bg-purple-500/15 hover:text-purple-400 hover:border-purple-500/40 border border-white/[0.07] text-xs font-bold text-slate-300 transition-all shadow-sm"
-              >
-                <UserPlus className="size-4 text-purple-400" />
-                <span>دليل المشتركين</span>
-              </Link>
+              {isFeatureEnabled("featureMembersEnabled") && (
+                <Link
+                  to="/members"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-surface hover:bg-raised border border-line hover:border-line-strong text-xs font-medium text-slate-200 transition-colors"
+                >
+                  <UserPlus className="size-3.5 text-subtle" />
+                  <span>دليل المشتركين</span>
+                </Link>
+              )}
             </div>
           </section>
 
           {/* Operational Dual Grid: Recent Scans & Expiring Subscriptions */}
-          <section className="grid gap-4 xl:grid-cols-2">
-            <RecentCheckInsCard />
-            <ExpiringCard rows={expiring} />
-          </section>
+          {(isFeatureEnabled("featureAttendanceEnabled") || isFeatureEnabled("featureSubscriptionsEnabled")) && (
+            <section className="grid gap-4 xl:grid-cols-2">
+              {isFeatureEnabled("featureAttendanceEnabled") && <RecentCheckInsCard />}
+              {isFeatureEnabled("featureSubscriptionsEnabled") && <ExpiringCard rows={expiring} />}
+            </section>
+          )}
         </div>
       )}
 
@@ -466,13 +500,11 @@ export function DashboardPage() {
           <section className="grid gap-4 lg:grid-cols-12">
             {/* Grand Hero Financial Balance */}
             <div className="lg:col-span-5">
-              <Card className="h-full relative overflow-hidden p-6 border-white/[0.12] bg-gradient-to-br from-panel via-surface/90 to-panel flex flex-col justify-between shadow-pop group">
-                <div className="absolute -top-12 -end-12 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none transition-opacity group-hover:opacity-100 opacity-60" />
-
+              <Card className="h-full p-6 border-line bg-panel flex flex-col justify-between shadow-card">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-400 tracking-wide flex items-center gap-2">
-                      <span className="inline-block size-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-xs font-medium text-subtle flex items-center gap-2">
+                      <span className="inline-block size-2 rounded-full bg-emerald-500" />
                       {t("dashboard.heroBalanceTitle")}
                     </span>
                     {finance && (
@@ -480,39 +512,41 @@ export function DashboardPage() {
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabnum border",
                           finance.net.current >= 0
-                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                            : "bg-rose-500/15 text-rose-400 border-rose-500/30",
+                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            : "bg-rose-500/10 text-rose-400 border-rose-500/20",
                         )}
                       >
-                        {finance.net.deltaPct !== null
-                          ? `${finance.net.deltaPct > 0 ? "+" : ""}${finance.net.deltaPct.toFixed(1)}%`
-                          : t(RANGES.find((r) => r.value === rangeKey)?.label ?? "dashboard.trendsThisMonth")}
+                        <bdi dir="ltr">
+                          {finance.net.deltaPct !== null
+                            ? `${finance.net.deltaPct > 0 ? "+" : ""}${finance.net.deltaPct.toFixed(1)}%`
+                            : t(RANGES.find((r) => r.value === rangeKey)?.label ?? "dashboard.trendsThisMonth")}
+                        </bdi>
                       </span>
                     )}
                   </div>
 
                   <div className="mt-3">
-                    <div className="text-3xl sm:text-4xl font-black tracking-tight tabnum text-white">
+                    <div className="text-3xl sm:text-4xl font-extrabold tracking-tight tabnum text-white">
                       {finance ? formatMinor(finance.net.current) : formatMinor(0)}
                     </div>
-                    <p className="mt-1 text-xs text-slate-400">{t("dashboard.heroBalanceSubtitle")}</p>
+                    <p className="mt-1 text-xs text-subtle">{t("dashboard.heroBalanceSubtitle")}</p>
                   </div>
 
                   {/* Sub metrics: Inflow vs Outflow */}
                   {finance && (
-                    <div className="mt-5 grid grid-cols-2 gap-3 pt-4 border-t border-white/[0.08]">
-                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                          <span className="size-2 rounded-full bg-emerald-400" />
+                    <div className="mt-5 grid grid-cols-2 gap-3 pt-4 border-t border-line">
+                      <div className="p-3 rounded-xl bg-surface border border-line">
+                        <div className="flex items-center gap-1.5 text-xs text-subtle">
+                          <span className="size-2 rounded-full bg-primary" />
                           <span>{t("dashboard.kpiRevenue")}</span>
                         </div>
                         <div className="mt-1 text-lg font-bold tabnum text-white">
                           {formatMinor(finance.revenue.current)}
                         </div>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                          <span className="size-2 rounded-full bg-amber-400" />
+                      <div className="p-3 rounded-xl bg-surface border border-line">
+                        <div className="flex items-center gap-1.5 text-xs text-subtle">
+                          <span className="size-2 rounded-full bg-slate-500" />
                           <span>{t("dashboard.kpiExpenses")}</span>
                         </div>
                         <div className="mt-1 text-lg font-bold tabnum text-white">
@@ -523,15 +557,19 @@ export function DashboardPage() {
                   )}
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-white/[0.08] flex items-center justify-between text-xs">
-                  <Link to="/reports" className="font-bold text-[#00D2FF] hover:underline flex items-center gap-1">
-                    <span>فتح المركز المالي التفصيلي</span>
-                    <ChevronLeft className="size-3.5" />
-                  </Link>
-                  <Link to="/treasury" className="font-bold text-slate-400 hover:text-white">
-                    دفتر الخزينة
-                  </Link>
-                </div>
+                  <div className="mt-6 pt-4 border-t border-line flex items-center justify-between text-xs">
+                    {isFeatureEnabled("featureReportsEnabled") && hasPermission("reports.view") ? (
+                      <Link to="/reports" className="font-medium text-primary hover:underline flex items-center gap-1">
+                        <span>فتح المركز المالي التفصيلي</span>
+                        <ChevronLeft className="size-3.5" />
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                    <Link to="/treasury" className="font-medium text-subtle hover:text-white">
+                      دفتر الخزينة
+                    </Link>
+                  </div>
               </Card>
             </div>
 
@@ -587,20 +625,20 @@ export function DashboardPage() {
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Members Birthdays Today Banner */}
           {birthdays.length > 0 && (
-            <section className="p-4 rounded-2xl border border-purple-500/30 bg-gradient-to-r from-purple-500/15 via-pink-500/5 to-transparent space-y-3">
+            <section className="p-4 rounded-xl border border-line bg-panel space-y-3 shadow-card">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 rounded-xl bg-purple-500/25 text-purple-400">
+                <div className="flex items-center gap-2.5">
+                  <span className="p-1.5 rounded-lg bg-surface text-subtle border border-line">
                     <Cake className="size-4" />
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       {t("dashboard.birthdaysTodayTitle")}
-                      <Badge variant="violet" className="py-0 px-2 text-[10px]">
+                      <Badge variant="neutral" className="py-0 px-2 text-[10px]">
                         {t("dashboard.birthdaysCount", { count: birthdays.length })}
                       </Badge>
                     </h3>
-                    <p className="text-[11px] text-slate-400">{t("dashboard.birthdaysTodaySub")}</p>
+                    <p className="text-[11px] text-subtle">{t("dashboard.birthdaysTodaySub")}</p>
                   </div>
                 </div>
               </div>
@@ -615,7 +653,7 @@ export function DashboardPage() {
                   return (
                     <div
                       key={b.id}
-                      className="p-3 rounded-xl bg-panel border border-white/[0.08] flex items-center justify-between gap-3 shadow-sm hover:border-purple-500/30 transition-all"
+                      className="p-3 rounded-lg bg-surface border border-line flex items-center justify-between gap-3 shadow-xs hover:border-line-strong transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar name={b.fullName} size="sm" />
@@ -639,7 +677,7 @@ export function DashboardPage() {
                           </div>
                         </div>
                       </div>
-                      {waUrl && (
+                      {waUrl && isFeatureEnabled("featureWhatsappEnabled") && (
                         <a
                           href={waUrl}
                           target="_blank"
@@ -661,8 +699,8 @@ export function DashboardPage() {
           {announcements.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
-                  <Megaphone className="size-4 text-[#00D2FF]" />
+                <span className="text-xs font-medium text-subtle flex items-center gap-1.5">
+                  <Megaphone className="size-4 text-subtle" />
                   التنبيهات والإعلانات العامة للنادي
                 </span>
               </div>
@@ -770,51 +808,57 @@ export function DashboardPage() {
           </section>
 
           {/* Store & Classes Mini Deck */}
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {storeStats && (
-              <>
-                <Link to="/store" className="block">
+          {(canViewStore || canViewClasses || isFeatureEnabled("featureAttendanceEnabled")) && (
+            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {canViewStore && storeStats && (
+                <>
+                  <Link to="/store" className="block">
+                    <StatCard
+                      title={t("dashboard.storeTodaySales")}
+                      value={formatNumber(storeStats.salesCount)}
+                      icon={<ReceiptText className="size-5" />}
+                      accent="neon"
+                    />
+                  </Link>
+                  <Link to="/store" className="block">
+                    <StatCard
+                      title={t("dashboard.storeLowStock")}
+                      value={formatNumber(store ? store.lowStock : storeStats.lowStockCount)}
+                      icon={<PackageCheck className="size-5" />}
+                      accent={(store ? store.lowStock : storeStats.lowStockCount) > 0 ? "amber" : "cyan"}
+                    />
+                  </Link>
+                </>
+              )}
+
+              {canViewClasses && (
+                <Link to="/classes" className="block">
                   <StatCard
-                    title={t("dashboard.storeTodaySales")}
-                    value={formatNumber(storeStats.salesCount)}
-                    icon={<ReceiptText className="size-5" />}
-                    accent="neon"
+                    title="الحصص والأكاديميات"
+                    value={formatNumber(upcomingSessions.length)}
+                    subtitle="حصص تدريبية مقررة"
+                    icon={<Dumbbell className="size-5" />}
+                    accent="cyan"
                   />
                 </Link>
-                <Link to="/store" className="block">
+              )}
+
+              {isFeatureEnabled("featureAttendanceEnabled") && (
+                <Link to="/quick-sessions" className="block">
                   <StatCard
-                    title={t("dashboard.storeLowStock")}
-                    value={formatNumber(store ? store.lowStock : storeStats.lowStockCount)}
-                    icon={<PackageCheck className="size-5" />}
-                    accent={(store ? store.lowStock : storeStats.lowStockCount) > 0 ? "amber" : "cyan"}
+                    title={t("dashboard.opQuickSessions")}
+                    subtitle={operational ? formatMinor(operational.quickSessionsTodayRevenueMinor) : "—"}
+                    value={formatNumber(operational?.quickSessionsTodayCount ?? 0)}
+                    icon={<Zap className="size-5" />}
+                    accent="amber"
                   />
                 </Link>
-              </>
-            )}
-
-            <Link to="/classes" className="block">
-              <StatCard
-                title="الحصص والأكاديميات"
-                value={formatNumber(upcomingSessions.length)}
-                subtitle="حصص تدريبية مقررة"
-                icon={<Dumbbell className="size-5" />}
-                accent="cyan"
-              />
-            </Link>
-
-            <Link to="/quick-sessions" className="block">
-              <StatCard
-                title={t("dashboard.opQuickSessions")}
-                subtitle={operational ? formatMinor(operational.quickSessionsTodayRevenueMinor) : "—"}
-                value={formatNumber(operational?.quickSessionsTodayCount ?? 0)}
-                icon={<Zap className="size-5" />}
-                accent="amber"
-              />
-            </Link>
-          </section>
+              )}
+            </section>
+          )}
 
           {/* Upcoming Sessions List */}
-          {upcomingSessions.length > 0 && (
+          {canViewClasses && upcomingSessions.length > 0 && (
             <section>
               <Card>
                 <CardHeader title={t("dashboard.upcomingClasses")} description="جدول الحصص والأنشطة القادمة" />
@@ -1020,9 +1064,9 @@ function RevenueBreakdownCard({
         </div>
       </div>
 
-      <div className="p-3 mx-5 mb-5 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center gap-2.5">
-        <Sparkles className="size-4 text-emerald-400 shrink-0" />
-        <div className="text-xs text-slate-400 leading-relaxed">
+      <div className="p-3 mx-5 mb-5 rounded-xl bg-surface border border-line flex items-center gap-2.5">
+        <span className="size-2 rounded-full bg-primary shrink-0" />
+        <div className="text-xs text-subtle leading-relaxed">
           <span className="font-bold text-white">{t("dashboard.smartInsightsTitle")}: </span>
           {finance && finance.net.current >= 0
             ? t("dashboard.insightCashFlow")
@@ -1035,7 +1079,7 @@ function RevenueBreakdownCard({
 
 function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   if (!overview) return null;
 
   type AlertItem = {
@@ -1052,7 +1096,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
 
   const items: AlertItem[] = [];
 
-  if (ops && hasPermission("subscriptions.view")) {
+  if (ops && hasPermission("subscriptions.view") && isFeatureEnabled("featureSubscriptionsEnabled")) {
     items.push({
       icon: CalendarDays,
       accent: ops.expiringWithin7 > 0 ? "amber" : "neon",
@@ -1070,7 +1114,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
       show: true,
     });
   }
-  if (ops && hasPermission("payments.view")) {
+  if (ops && hasPermission("payments.view") && isFeatureEnabled("featureTreasuryEnabled")) {
     items.push({
       icon: Banknote,
       accent: ops.outstandingTotalMinor > 0 ? "amber" : "neon",
@@ -1080,7 +1124,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
       show: true,
     });
   }
-  if (ops && hasPermission("members.view")) {
+  if (ops && hasPermission("members.view") && isFeatureEnabled("featureCardsEnabled")) {
     items.push({
       icon: CreditCard,
       accent: ops.lostCards > 0 ? "violet" : "neon",
@@ -1090,7 +1134,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
       show: true,
     });
   }
-  if (store && hasPermission("store.view")) {
+  if (store && hasPermission("store.view") && isFeatureEnabled("featurePosEnabled")) {
     items.push({
       icon: PackageCheck,
       accent: store.lowStock > 0 ? "amber" : "neon",
@@ -1100,7 +1144,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
       show: true,
     });
   }
-  if (overview.expiredTrials > 0 && hasPermission("trials.view")) {
+  if (overview.expiredTrials > 0 && hasPermission("trials.view") && isFeatureEnabled("featureCrmEnabled")) {
     items.push({
       icon: Hourglass,
       accent: "violet",
@@ -1148,7 +1192,7 @@ function AlertStrip({ overview }: { overview: DashboardOverview | null }) {
 
 function ExpiringCard({ rows }: { rows: SubscriptionWithMember[] }) {
   const t = useT();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isFeatureEnabled } = useAuth();
   const today = todayKey();
 
   interface Row {
@@ -1178,7 +1222,7 @@ function ExpiringCard({ rows }: { rows: SubscriptionWithMember[] }) {
       render: (row) => (
         <Link to={`/members/${row.memberId}`} className="flex items-center gap-2">
           <Avatar name={row.name} size="sm" />
-          <span className="font-bold hover:text-[#00D2FF] text-white text-xs">{row.name}</span>
+          <span className="font-medium hover:text-primary text-white text-xs">{row.name}</span>
         </Link>
       ),
     },
@@ -1208,7 +1252,7 @@ function ExpiringCard({ rows }: { rows: SubscriptionWithMember[] }) {
       key: "action",
       header: "تواصل سريع",
       render: (row) => {
-        if (!row.phone) return <span className="text-slate-500 text-xs">—</span>;
+        if (!row.phone || !isFeatureEnabled("featureWhatsappEnabled")) return <span className="text-slate-500 text-xs">—</span>;
         const clean = row.phone.replace(/\D/g, "").replace(/^0/, "20");
         const msg = encodeURIComponent(
           `أهلاً بحضرتك يا كابتن ${row.name} 🌹\nنود تذكيرك بأن اشتراكك في الجيم (${row.planName}) أوشك على الانتهاء.\nيسعدنا تجديد اشتراكك لاستمرار حماسك وتدريبك معنا! 💪`
@@ -1238,7 +1282,7 @@ function ExpiringCard({ rows }: { rows: SubscriptionWithMember[] }) {
           hasPermission("subscriptions.view") ? (
             <Link
               to="/subscriptions"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#00D2FF] transition-opacity hover:opacity-80"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               {t("dashboard.viewAll")}
               <ChevronLeft aria-hidden className="size-3.5" />
@@ -1261,8 +1305,8 @@ function ExpiringCard({ rows }: { rows: SubscriptionWithMember[] }) {
 
 function RecentCheckInsCard() {
   const t = useT();
-  const { actor, hasPermission } = useAuth();
-  const canView = hasPermission("checkin.view_history");
+  const { actor, hasPermission, isFeatureEnabled } = useAuth();
+  const canView = hasPermission("checkin.view_history") && isFeatureEnabled("featureAttendanceEnabled");
   const [recent, setRecent] = useState<
     Array<{ id: string; memberName: string; memberCode: string; checkinAt: string }>
   >([]);
@@ -1298,7 +1342,7 @@ function RecentCheckInsCard() {
                 <span className="block text-[10px] font-mono text-slate-400">{item.memberCode}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="inline-block size-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="inline-block size-2 rounded-full bg-emerald-500" />
                 <span className="text-xs text-slate-400 tabnum font-medium">
                   {formatTime(item.checkinAt)}
                 </span>

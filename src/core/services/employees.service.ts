@@ -7,7 +7,7 @@ import { insertLedgerEntry } from "./payments.service";
 import { recordAudit } from "./audit.service";
 import { assertDepartmentAccess } from "./department";
 import { readSetting, SETTING_KEYS } from "./settings.service";
-import { whatsappTransport } from "./card-delivery.service";
+import { resolveWhatsappTransport } from "./whatsapp-transport";
 import { buildWhatsAppDirectUrl } from "@/core/whatsapp";
 
 /**
@@ -687,12 +687,11 @@ export async function sendSalaryPayslipWhatsApp(
     .filter(Boolean)
     .join("\n");
 
+  const whatsappFeatureEnabled = (readSetting(db, SETTING_KEYS.featureWhatsappEnabled) ?? "1") !== "0";
   let sent = false;
   try {
-    const enabled = readSetting(db, SETTING_KEYS.whatsappEnabled) === "1";
-    const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-    if (enabled && apiUrl !== "") {
-      const transport = whatsappTransport(apiUrl);
+    const { transport } = resolveWhatsappTransport(db);
+    if (transport) {
       const res = await transport(phone, message);
       sent = res.ok;
     }
@@ -700,7 +699,7 @@ export async function sendSalaryPayslipWhatsApp(
     sent = false;
   }
 
-  const directUrl = buildWhatsAppDirectUrl(phone, message);
+  const directUrl = whatsappFeatureEnabled ? buildWhatsAppDirectUrl(phone, message) : null;
 
   recordAudit(db, actor, "SALARY_PAYSLIP_SENT", "salary", salaryId, {
     employeeId: employee.id,

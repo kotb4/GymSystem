@@ -247,7 +247,7 @@ export function EmployeeCheckInPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       {/* SECTION 1: Personal Attendance Card (if current logged-in user is linked to an employee) */}
       {myEmployee && (
-        <Card className="border-neon/30 bg-gradient-to-br from-panel via-panel to-neon/5">
+        <Card className="border-line bg-panel">
           <CardHeader
             title={t("hr.myAttendanceTitle")}
             action={
@@ -262,20 +262,20 @@ export function EmployeeCheckInPage() {
           />
           <div className="p-5 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="grid size-12 place-items-center rounded-xl bg-neon/15 text-neon font-bold text-lg">
-                <UserCheck className="size-6" />
+              <div className="grid size-12 place-items-center rounded-xl bg-surface text-subtle font-medium text-lg">
+                <UserCheck className="size-6 text-primary" />
               </div>
               <div>
-                <div className="text-base font-extrabold text-ink">{myEmployee.fullName}</div>
+                <div className="text-base font-semibold text-white">{myEmployee.fullName}</div>
                 <div className="text-xs text-subtle">
                   {myEmployee.roleTitle || t("hr.employeeLabel")}
                   {myAttendance?.clockInAt && (
-                    <span className="ms-2 font-mono text-neon">
+                    <span className="ms-2 font-mono text-primary">
                       · {t("hr.clockInAt")}: {formatTime(myAttendance.clockInAt)}
                     </span>
                   )}
                   {myAttendance?.clockOutAt && (
-                    <span className="ms-2 font-mono text-cyan">
+                    <span className="ms-2 font-mono text-subtle">
                       · {t("hr.clockOutAt")}: {formatTime(myAttendance.clockOutAt)} ({hoursLabel(myAttendance.workedMinutes)})
                     </span>
                   )}
@@ -289,7 +289,7 @@ export function EmployeeCheckInPage() {
                   onClick={handleMyAttendanceAction}
                   loading={submitting}
                   size="lg"
-                  className="w-full md:w-auto bg-neon text-black hover:bg-neon/90 font-black shadow-lg shadow-neon/20"
+                  className="w-full md:w-auto bg-primary text-white hover:bg-primary-hover font-medium"
                 >
                   <LogIn className="size-5 me-2" />
                   {t("hr.myAttendanceIn")}
@@ -300,14 +300,14 @@ export function EmployeeCheckInPage() {
                   loading={submitting}
                   size="lg"
                   variant="danger"
-                  className="w-full md:w-auto font-black shadow-lg shadow-red/20"
+                  className="w-full md:w-auto font-medium"
                 >
                   <LogOut className="size-5 me-2" />
                   {t("hr.myAttendanceOut")}
                 </Button>
               ) : (
-                <div className="flex items-center gap-2 text-sm font-bold text-cyan bg-cyan/10 border border-cyan/20 px-4 py-2.5 rounded-xl">
-                  <CheckCircle2 className="size-5" />
+                <div className="flex items-center gap-2 text-sm font-medium text-subtle bg-surface border border-line px-4 py-2.5 rounded-xl">
+                  <CheckCircle2 className="size-5 text-emerald-400" />
                   {t("hr.shiftCompleted")}
                 </div>
               )}
@@ -354,10 +354,10 @@ export function EmployeeCheckInPage() {
               type="button"
               onClick={() => setMode("in")}
               className={cn(
-                "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition-colors",
+                "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors",
                 mode === "in"
-                  ? "border-neon bg-neon/10 text-neon"
-                  : "border-line text-subtle hover:border-line-strong"
+                  ? "border-primary/60 bg-primary/10 text-white"
+                  : "border-line text-subtle hover:border-line-strong hover:text-white"
               )}
             >
               <LogIn className="size-4" /> {t("hr.clockIn")}
@@ -366,10 +366,10 @@ export function EmployeeCheckInPage() {
               type="button"
               onClick={() => setMode("out")}
               className={cn(
-                "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition-colors",
+                "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors",
                 mode === "out"
-                  ? "border-red bg-red/10 text-red"
-                  : "border-line text-subtle hover:border-line-strong"
+                  ? "border-red/60 bg-red/10 text-red"
+                  : "border-line text-subtle hover:border-line-strong hover:text-white"
               )}
             >
               <LogOut className="size-4" /> {t("hr.clockOut")}
@@ -380,14 +380,14 @@ export function EmployeeCheckInPage() {
           {tab === "name" ? (
             <div className="flex flex-col sm:flex-row items-end gap-2.5">
               <div className="flex-1 w-full space-y-1.5">
-                <label className="block text-[13px] font-semibold text-subtle">
+                <label className="block text-[13px] font-medium text-subtle">
                   {t("hr.employeeLabel")}
                 </label>
                 <select
                   value={selectedEmpId}
                   onChange={(e) => setSelectedEmpId(e.target.value)}
                   disabled={submitting}
-                  className="h-10 w-full cursor-pointer rounded-xl border border-line bg-panel px-3.5 text-sm text-ink outline-none transition-colors focus:border-neon/60 focus:ring-2 focus:ring-neon/15"
+                  className="h-10 w-full cursor-pointer rounded-xl border border-line bg-panel px-3.5 text-sm text-white outline-none transition-colors focus:border-primary"
                 >
                   <option value="">{t("hr.selectEmployeePlaceholder")}</option>
                   {employees.map((emp) => {
@@ -395,8 +395,8 @@ export function EmployeeCheckInPage() {
                     const statusText = !att
                       ? `(${t("hr.statusNotYet")})`
                       : !att.clockOutAt
-                        ? `(🟢 ${t("hr.statusWorking")})`
-                        : `(🔵 ${t("hr.statusCheckedOut")})`;
+                        ? `(${t("hr.statusWorking")})`
+                        : `(${t("hr.statusCheckedOut")})`;
                     return (
                       <option key={emp.id} value={emp.id}>
                         {emp.fullName} {emp.roleTitle ? `— ${emp.roleTitle}` : ""} {statusText}
@@ -530,10 +530,10 @@ export function EmployeeCheckInPage() {
                   type="button"
                   onClick={() => setRosterFilter(f.id)}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors",
+                    "rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
                     rosterFilter === f.id
-                      ? "bg-neon/10 text-neon border border-neon/30"
-                      : "bg-surface border border-line text-subtle hover:text-ink"
+                      ? "bg-panel text-white border border-line shadow-xs"
+                      : "bg-surface border border-line text-subtle hover:text-white hover:bg-panel/50"
                   )}
                 >
                   {f.label}
@@ -616,7 +616,7 @@ export function EmployeeCheckInPage() {
                           size="sm"
                           loading={submitting}
                           onClick={() => submitEmployeeAction(emp.id, "in")}
-                          className="bg-neon/15 text-neon hover:bg-neon hover:text-black font-bold border border-neon/30"
+                          className="bg-primary hover:bg-primary-hover text-white font-medium"
                         >
                           <LogIn className="size-3.5 me-1" />
                           {t("hr.clockIn")}

@@ -39,22 +39,22 @@ export const NAV_ROUTES: NavRoute[] = [
 
   // 2. الاستقبال واليومية
   { path: "/attendance", key: "nav.attendance", group: "operations", permission: "reception.view", featureFlag: "featureAttendanceEnabled" },
-  { path: "/quick-sessions", key: "nav.quickSessions", group: "operations", permission: "quick_sessions.view" },
+  { path: "/quick-sessions", key: "nav.quickSessions", group: "operations", permission: "quick_sessions.view", featureFlag: "featureAttendanceEnabled" },
 
   // 3. المشتركون والاشتراكات
   { path: "/members", key: "nav.members", group: "members", permission: "members.view", featureFlag: "featureMembersEnabled" },
   { path: "/subscriptions", key: "nav.subscriptions", group: "members", permission: "subscriptions.view", featureFlag: "featureSubscriptionsEnabled" },
-  { path: "/debts", key: "nav.debts", group: "members", permission: "debts.view" },
+  { path: "/debts", key: "nav.debts", group: "members", permission: "debts.view", featureFlag: "featureTreasuryEnabled" },
   { path: "/cards", key: "nav.cards", group: "members", permission: "cards.view", featureFlag: "featureCardsEnabled" },
 
   // 4. التدريب والأنشطة
   { path: "/classes", key: "nav.classes", group: "fitness", permissions: ["classes.view"], featureFlag: "featureClassesEnabled" },
   { path: "/trainers", key: "nav.trainers", group: "fitness", permission: "trainers.view", featureFlag: "featureClassesEnabled" },
-  { path: "/private-training", key: "nav.privateTraining", group: "fitness", permission: "private_training.view" },
+  { path: "/private-training", key: "nav.privateTraining", group: "fitness", permission: "private_training.view", featureFlag: "featureClassesEnabled" },
 
   // 5. المتجر والمشتريات
   { path: "/store", key: "nav.store", group: "store", permission: "store.view", featureFlag: "featurePosEnabled" },
-  { path: "/purchases", key: "nav.purchases", group: "store", permission: "purchases.view" },
+  { path: "/purchases", key: "nav.purchases", group: "store", permission: "purchases.view", featureFlag: "featurePosEnabled" },
 
   // 6. الخزينة والمالية
   { path: "/treasury", key: "nav.treasury", group: "finance", permission: "payments.view", featureFlag: "featureTreasuryEnabled" },

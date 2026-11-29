@@ -54,7 +54,7 @@ const ALL_TABS: TabDef[] = [
   { key: "payments", labelKey: "members.tabPayments", perm: "payments.view", featureFlag: "featureTreasuryEnabled" },
   { key: "attendance", labelKey: "members.tabAttendance", perm: "checkin.view_history", featureFlag: "featureAttendanceEnabled" },
   { key: "pt-classes", labelKey: "members.tabPtClasses", anyPerm: ["members.view", "classes.view"], featureFlag: "featureClassesEnabled" },
-  { key: "inbody", labelKey: "members.tabInbody", perm: "assessments.view" },
+  { key: "inbody", labelKey: "members.tabInbody", perm: "assessments.view", featureFlag: "featureInbodyEnabled" },
   { key: "notes", labelKey: "members.tabNotes", perm: "members.edit" },
   { key: "activity", labelKey: "members.tabActivity", perm: "audit.view" },
   { key: "referrals", labelKey: "referral.tabReferrals", perm: "referrals.view", featureFlag: "featureReferralsEnabled" },

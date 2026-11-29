@@ -26,7 +26,7 @@ interface RecordPaymentModalProps {
 
 export function RecordPaymentModal({ open, onClose, member, activeSub, onSaved }: RecordPaymentModalProps) {
   const t = useT();
-  const { actor } = useAuth();
+  const { actor, isFeatureEnabled } = useAuth();
   const { toast } = useToast();
   const [methods, setMethods] = useState<Array<{ code: string; labelAr: string }>>([]);
   const [subscriptionId, setSubscriptionId] = useState<string>("");
@@ -160,7 +160,7 @@ export function RecordPaymentModal({ open, onClose, member, activeSub, onSaved }
           </p>
         )}
         <div className="flex items-center gap-2">
-          {member.phone && (
+          {member.phone && isFeatureEnabled("featureWhatsappEnabled") && (
             <Button
               type="button"
               variant="secondary"

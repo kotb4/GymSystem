@@ -49,6 +49,12 @@ export interface MemberPortalProfile {
   };
   totalDebtMinor: number;
   liveOccupancyNow: number;
+  enabledFeatures: {
+    subscriptions: boolean;
+    inbody: boolean;
+    attendance: boolean;
+    loyalty: boolean;
+  };
   gymInfo: {
     name: string;
     phone: string;
@@ -177,7 +183,8 @@ export function getMemberPortalUrl(
     ? localLink
     : tunnelLink || (lanBase ? lanLink : localLink);
 
-  const liveOccupancy = getLiveOccupancy(db);
+  const attendanceEnabled = (readSetting(db, SETTING_KEYS.featureAttendanceEnabled) ?? "1") !== "0";
+  const liveOccupancy = attendanceEnabled ? getLiveOccupancy(db) : 0;
 
   return {
     url: chosenUrl,
@@ -223,65 +230,71 @@ export function getMemberPortalProfile(
   if (!member || member.status !== "active") throw errForbidden("errors.portalInvalidToken");
 
   // Active subscription
-  const today = todayKey();
-  const sub = db.first<{
-    id: string;
-    plan_name: string;
-    start_date: string;
-    end_date: string;
-    status: string;
-    sessions_total: number | null;
-    sessions_used: number | null;
-    frozen_at: string | null;
-  }>(
-    `SELECT ms.id, COALESCE(p.name, 'اشتراك عام') as plan_name, ms.start_date, ms.end_date, ms.status,
-            ms.sessions_total, ms.sessions_used, ms.frozen_at
-     FROM member_subscriptions ms
-     LEFT JOIN membership_plans p ON ms.plan_id = p.id
-     WHERE ms.member_id = ?
-     ORDER BY CASE WHEN ms.status = 'active' THEN 1 WHEN ms.status = 'suspended' THEN 2 ELSE 3 END,
-              ms.end_date DESC
-     LIMIT 1`,
-    [member.id],
-  );
-
+  const subsFeatureEnabled = (readSetting(db, SETTING_KEYS.featureSubscriptionsEnabled) ?? "1") !== "0";
   let subscriptionInfo: MemberPortalProfile["subscription"] = null;
-  if (sub) {
-    const endDateMs = new Date(sub.end_date).getTime();
-    const todayMs = new Date(today).getTime();
-    const diffDays = Math.ceil((endDateMs - todayMs) / (1000 * 60 * 60 * 24));
-    const daysRemaining = Math.max(0, diffDays);
+  if (subsFeatureEnabled) {
+    const today = todayKey();
+    const sub = db.first<{
+      id: string;
+      plan_name: string;
+      start_date: string;
+      end_date: string;
+      status: string;
+      sessions_total: number | null;
+      sessions_used: number | null;
+      frozen_at: string | null;
+    }>(
+      `SELECT ms.id, COALESCE(p.name, 'اشتراك عام') as plan_name, ms.start_date, ms.end_date, ms.status,
+              ms.sessions_total, ms.sessions_used, ms.frozen_at
+       FROM member_subscriptions ms
+       LEFT JOIN membership_plans p ON ms.plan_id = p.id
+       WHERE ms.member_id = ?
+       ORDER BY CASE WHEN ms.status = 'active' THEN 1 WHEN ms.status = 'suspended' THEN 2 ELSE 3 END,
+                ms.end_date DESC
+       LIMIT 1`,
+      [member.id],
+    );
 
-    let sessionsRemaining: number | null = null;
-    if (sub.sessions_total != null) {
-      sessionsRemaining = Math.max(0, sub.sessions_total - (sub.sessions_used ?? 0));
+    if (sub) {
+      const endDateMs = new Date(sub.end_date).getTime();
+      const todayMs = new Date(today).getTime();
+      const diffDays = Math.ceil((endDateMs - todayMs) / (1000 * 60 * 60 * 24));
+      const daysRemaining = Math.max(0, diffDays);
+
+      let sessionsRemaining: number | null = null;
+      if (sub.sessions_total != null) {
+        sessionsRemaining = Math.max(0, sub.sessions_total - (sub.sessions_used ?? 0));
+      }
+
+      subscriptionInfo = {
+        planName: sub.plan_name,
+        startDate: sub.start_date,
+        endDate: sub.end_date,
+        daysRemaining,
+        sessionsTotal: sub.sessions_total,
+        sessionsRemaining,
+        status: sub.status,
+        isFrozen: Boolean(sub.frozen_at),
+      };
     }
-
-    subscriptionInfo = {
-      planName: sub.plan_name,
-      startDate: sub.start_date,
-      endDate: sub.end_date,
-      daysRemaining,
-      sessionsTotal: sub.sessions_total,
-      sessionsRemaining,
-      status: sub.status,
-      isFrozen: Boolean(sub.frozen_at),
-    };
   }
 
   // Last 10 attendance records
-  const attendanceRows = db.all<{
-    id: string;
-    checkin_at: string;
-    checkout_at: string | null;
-  }>(
-    `SELECT id, checkin_at, checkout_at 
-     FROM attendance 
-     WHERE member_id = ? AND deleted_at IS NULL
-     ORDER BY checkin_at DESC 
-     LIMIT 10`,
-    [member.id],
-  );
+  const attendanceFeatureEnabled = (readSetting(db, SETTING_KEYS.featureAttendanceEnabled) ?? "1") !== "0";
+  const attendanceRows = attendanceFeatureEnabled
+    ? db.all<{
+        id: string;
+        checkin_at: string;
+        checkout_at: string | null;
+      }>(
+        `SELECT id, checkin_at, checkout_at 
+         FROM attendance 
+         WHERE member_id = ? AND deleted_at IS NULL
+         ORDER BY checkin_at DESC 
+         LIMIT 10`,
+        [member.id],
+      )
+    : [];
 
   const attendance = attendanceRows.map((r) => ({
     id: r.id,
@@ -291,21 +304,24 @@ export function getMemberPortalProfile(
   }));
 
   // InBody latest assessment
-  const inbodyRow = db.first<{
-    assessment_date: string;
-    weight_kg: number | null;
-    height_cm: number | null;
-    body_fat_percent: number | null;
-    muscle_mass_kg: number | null;
-    bmi: number | null;
-  }>(
-    `SELECT assessment_date, weight_kg, height_cm, body_fat_percent, muscle_mass_kg, bmi
-     FROM body_assessments
-     WHERE member_id = ?
-     ORDER BY assessment_date DESC, created_at DESC
-     LIMIT 1`,
-    [member.id],
-  );
+  const inbodyFeatureEnabled = (readSetting(db, SETTING_KEYS.featureInbodyEnabled) ?? "1") !== "0";
+  const inbodyRow = inbodyFeatureEnabled
+    ? db.first<{
+        assessment_date: string;
+        weight_kg: number | null;
+        height_cm: number | null;
+        body_fat_percent: number | null;
+        muscle_mass_kg: number | null;
+        bmi: number | null;
+      }>(
+        `SELECT assessment_date, weight_kg, height_cm, body_fat_percent, muscle_mass_kg, bmi
+         FROM body_assessments
+         WHERE member_id = ?
+         ORDER BY assessment_date DESC, created_at DESC
+         LIMIT 1`,
+        [member.id],
+      )
+    : null;
 
   // Total store, subscription & PT financial debt
   const storeDebt = Number(
@@ -340,9 +356,10 @@ export function getMemberPortalProfile(
   const totalMemberDebtMinor = storeDebt + subDebt + ptDebt;
 
   // Live gym occupancy
-  const liveOccupancyNow = getLiveOccupancy(db);
+  const liveOccupancyNow = attendanceFeatureEnabled ? getLiveOccupancy(db) : 0;
 
   // Gym settings info
+  const loyaltyFeatureEnabled = (readSetting(db, SETTING_KEYS.featureLoyaltyEnabled) ?? "1") !== "0";
   const gymName = readSetting(db, SETTING_KEYS.gymName) || "GymGate";
   const gymPhone = readSetting(db, SETTING_KEYS.gymPhone) || "";
   const gymAddress = readSetting(db, SETTING_KEYS.gymAddress) || "";
@@ -373,6 +390,12 @@ export function getMemberPortalProfile(
     },
     totalDebtMinor: totalMemberDebtMinor,
     liveOccupancyNow,
+    enabledFeatures: {
+      subscriptions: subsFeatureEnabled,
+      inbody: inbodyFeatureEnabled,
+      attendance: attendanceFeatureEnabled,
+      loyalty: loyaltyFeatureEnabled,
+    },
     gymInfo: {
       name: gymName,
       phone: gymPhone,
@@ -389,7 +412,8 @@ export function getLiveGymOccupancy(db: Db): {
   gymName: string;
   updatedAt: string;
 } {
-  const occupancyNow = getLiveOccupancy(db);
+  const attendanceEnabled = (readSetting(db, SETTING_KEYS.featureAttendanceEnabled) ?? "1") !== "0";
+  const occupancyNow = attendanceEnabled ? getLiveOccupancy(db) : 0;
   const gymName = readSetting(db, SETTING_KEYS.gymName) || "GymGate";
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");

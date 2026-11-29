@@ -4,8 +4,7 @@ import type { Db, Row, SqlValue } from "@/db/engine";
 import { nowStamp } from "@/core/dates";
 import { recordAudit } from "./audit.service";
 import { randomUUID } from "node:crypto";
-import { readSetting, SETTING_KEYS } from "./settings.service";
-import { whatsappTransport } from "./card-delivery.service";
+import { resolveWhatsappTransport } from "./whatsapp-transport";
 
 export interface MemberConversationItem {
   member_id: string;
@@ -115,11 +114,14 @@ export async function sendMemberMessage(
   let status: "sent" | "failed" = "sent";
 
   if (channel === "whatsapp" && member.phone) {
-    const apiUrl = (readSetting(db, SETTING_KEYS.whatsappApiUrl) || "").trim() || "http://127.0.0.1:8891";
-    const transport = whatsappTransport(apiUrl);
-    const result = await transport(member.phone, input.message.trim());
-    if (!result.ok) {
+    const { transport } = resolveWhatsappTransport(db);
+    if (!transport) {
       status = "failed";
+    } else {
+      const result = await transport(member.phone, input.message.trim());
+      if (!result.ok) {
+        status = "failed";
+      }
     }
   }
 
