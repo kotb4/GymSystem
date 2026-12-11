@@ -11,6 +11,7 @@ import { listMemberCards } from "@/core/services/cards.service";
 import { readSetting, SETTING_KEYS, writeSettingInternal } from "@/core/services/settings.service";
 import { setSystemReadOnly, ensureDeveloperAccount } from "@/core/services/developer.service";
 import { invokeRpc } from "../server/rpc/registry";
+import { _setSessionForTest } from "../server/license/session";
 import * as contextModule from "../server/context";
 import { handleApi, getOrInitControlToken } from "../server/index";
 import { createSessionToken } from "../server/sessions";
@@ -35,6 +36,21 @@ beforeEach(async () => {
 
   const ctx = contextModule.openDatabase();
   db = ctx.db;
+  // Activate a trial license for the test DB: the backend license lock
+  // (423 while unlicensed) would otherwise mask the permission/RPC
+  // behaviour these tests actually assert.
+  _setSessionForTest({
+    signatureValid: true,
+    filePresent: true,
+    lastActive: null,
+    payload: {
+      hwid: "GYM-AAAA-BBBB-CCCC-DDDD",
+      gym: "Test Gym",
+      issuedAt: Date.now() - 24 * 60 * 60 * 1000,
+      expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      tier: "full",
+    },
+  });
 
   const ownerUser = await setup(db as never, {
     gymName: "GymGate Security Test",

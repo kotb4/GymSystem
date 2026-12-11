@@ -604,6 +604,7 @@ export interface ConvertTrialInput {
   existingMemberId?: string;
   /** Optionally attach a real paid subscription in the same conversion. */
   planId?: string;
+  /** EGP major units (e.g. 500 = 500 EGP), same as createSubscription. */
   price?: number;
   startDate?: string;
 }

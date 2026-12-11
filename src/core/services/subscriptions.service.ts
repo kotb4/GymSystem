@@ -7,7 +7,7 @@ import {
   todayKey,
 } from "@/core/dates";
 import { errConflict, errNotFound, errValidation } from "@/core/errors";
-import { requirePermission, type ServiceActor } from "@/core/permissions";
+import { requireAnyPermission, requirePermission, type ServiceActor } from "@/core/permissions";
 import type { Db, Row } from "@/db/engine";
 import { recordAudit } from "./audit.service";
 import { getMemberRowById } from "./members.service";
@@ -197,7 +197,7 @@ function findOverlap(
     return db.first<SubscriptionRow>(
       `SELECT s.* FROM member_subscriptions s
        JOIN membership_plans p ON p.id = s.plan_id
-       WHERE s.member_id = ? AND s.status = 'active'
+       WHERE s.member_id = ? AND s.status IN ('active', 'suspended')
          AND (p.category IS NULL OR p.category = 'gym')
          AND NOT (s.end_date < ? OR s.start_date > ?) ${exclusion}
        ORDER BY s.end_date DESC`,
@@ -211,7 +211,7 @@ function findOverlap(
     if (excludeId) params.push(excludeId);
     return db.first<SubscriptionRow>(
       `SELECT s.* FROM member_subscriptions s
-       WHERE s.member_id = ? AND s.plan_id = ? AND s.status = 'active'
+       WHERE s.member_id = ? AND s.plan_id = ? AND s.status IN ('active', 'suspended')
          AND NOT (s.end_date < ? OR s.start_date > ?) ${exclusion}
        ORDER BY s.end_date DESC`,
       params,
@@ -254,12 +254,18 @@ export async function createSubscription(
   const startDate = input.startDate?.trim() || todayKey();
   if (!isValidDateKey(startDate)) throw errValidation("errors.invalidDate");
   const endDate = calcSubscriptionEndDate(startDate, Number(plan.duration_days));
+  const defaultPrice =
+    packageRow != null ? Math.round(Number(packageRow.price)) / 100 : Number(plan.price);
   const price =
     input.price !== undefined && Number.isFinite(input.price)
       ? Math.max(0, input.price)
-      : packageRow != null
-        ? Math.round(Number(packageRow.price)) / 100
-        : Number(plan.price);
+      : defaultPrice;
+  // A custom price (anything other than the plan/package price) is a discount
+  // decision: same gate the UI puts on the price field. Renewal delegates
+  // here, so this covers renewSubscription too.
+  if (price !== defaultPrice) {
+    requireAnyPermission(actor, ["payments.discount", "subscriptions.edit"]);
+  }
   const kind = (plan.kind ?? "time") as "time" | "sessions" | "open";
   const unlimitedVisits = packageRow != null && Number(packageRow.unlimited_visits) === 1;
   const sessionsTotal =

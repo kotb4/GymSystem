@@ -9,7 +9,11 @@ import { getOccupancyDurationMinutes, isAutoCheckoutOverdueEnabled, readSetting,
 import { getMemberRowById } from "./members.service";
 import { activeTrialForMember } from "./trials.service";
 import { applyEarnRule, loyaltyUsableCreditMinor } from "./loyalty.service";
-import { assertDepartmentAccess } from "./department";
+import {
+  assertDepartmentAccess,
+  departmentScopeCondition,
+  memberDepartmentById,
+} from "./department";
 
 import { getLocalBranchId } from "@/core/branch";
 
@@ -81,6 +85,7 @@ export interface AttendanceRow extends Row {
 
 export interface RecentCheckIn {
   id: string;
+  memberId: string;
   memberName: string;
   memberCode: string;
   checkinAt: string;
@@ -474,10 +479,10 @@ export async function recordCheckOut(
   if (!memberId || typeof memberId !== "string" || !memberId.trim()) {
     return { kind: "denied", reason: "NOT_IN_OR_DONE" };
   }
-  let open: { id: string; checkin_at: string } | null = null;
+  let open: { id: string; member_id: string; checkin_at: string } | null = null;
   if (attendanceId) {
-    open = db.first<{ id: string; checkin_at: string }>(
-      "SELECT id, checkin_at FROM attendance WHERE deleted_at IS NULL AND id = ? AND checkout_at IS NULL",
+    open = db.first<{ id: string; member_id: string; checkin_at: string }>(
+      "SELECT id, member_id, checkin_at FROM attendance WHERE deleted_at IS NULL AND id = ? AND checkout_at IS NULL",
       [attendanceId],
     );
   }
@@ -485,12 +490,25 @@ export async function recordCheckOut(
     const today = todayKey();
     const dayStart = `${today} 00:00:00`;
     const nextDayStart = `${addDaysKey(today, 1)} 00:00:00`;
-    open = db.first<{ id: string; checkin_at: string }>(
-      "SELECT id, checkin_at FROM attendance\nWHERE deleted_at IS NULL AND member_id = ? AND checkin_at >= ? AND checkin_at < ? AND checkout_at IS NULL\nORDER BY checkin_at DESC LIMIT 1",
+    open = db.first<{ id: string; member_id: string; checkin_at: string }>(
+      "SELECT id, member_id, checkin_at FROM attendance\nWHERE deleted_at IS NULL AND member_id = ? AND checkin_at >= ? AND checkin_at < ? AND checkout_at IS NULL\nORDER BY checkin_at DESC LIMIT 1",
       [memberId, dayStart, nextDayStart],
     );
   }
   if (!open) return { kind: "denied", reason: "NOT_IN_OR_DONE" };
+  // Section staff may only check out their own section (owner /
+  // members.view_all_departments bypass inside assertDepartmentAccess).
+  // Guard on the attendance row's member, not the caller-supplied memberId,
+  // so the attendanceId path cannot be used cross-section. Denied (not
+  // thrown) to match this function's result contract.
+  try {
+    assertDepartmentAccess(actor, memberDepartmentById(db, open.member_id));
+  } catch (error) {
+    if ((error as { code?: string })?.code === "FORBIDDEN") {
+      return { kind: "denied", reason: "NOT_IN_OR_DONE" };
+    }
+    throw error;
+  }
   const checkoutAt = nowStamp();
   await db.transaction(async () => {
     db.run("UPDATE attendance SET checkout_at = ? WHERE id = ?", [checkoutAt, open.id]);
@@ -551,6 +569,7 @@ export function listLiveOccupants(
   const targetBranch = branchId && branchId !== "all" ? branchId : undefined;
   const branchClause = targetBranch ? " AND COALESCE(a.branch_id, 'main') = ?" : "";
   const branchParams = targetBranch ? [targetBranch] : [];
+  const deptScope = departmentScopeCondition(actor, "m");
 
   const now = new Date();
   const durationMinutes = getOccupancyDurationMinutes(db);
@@ -584,9 +603,9 @@ export function listLiveOccupants(
      LEFT JOIN membership_plans p ON p.id = s.plan_id
      WHERE a.deleted_at IS NULL
        AND substr(a.checkin_at, 1, 10) = ?
-       AND a.checkout_at IS NULL${branchClause}
+       AND a.checkout_at IS NULL${branchClause}${deptScope.sql}
      ORDER BY a.checkin_at DESC`,
-    [today, ...branchParams],
+    [today, ...branchParams, ...deptScope.params],
   );
 
   // Deduplicate occupants so one member cannot appear twice simultaneously.
@@ -644,6 +663,7 @@ interface RecentCheckInRow extends AttendanceRow {
 function toRecent(row: RecentCheckInRow): RecentCheckIn {
   return {
     id: row.id,
+    memberId: row.member_id,
     memberName: row.full_name,
     memberCode: row.member_code,
     checkinAt: row.checkin_at,
@@ -657,10 +677,11 @@ export function listRecentCheckIns(
   limit = 8,
 ): RecentCheckIn[] {
   requirePermission(actor, "checkin.view_history");
+  const deptScope = departmentScopeCondition(actor, "m");
   return db
     .all<RecentCheckInRow>(
-      "SELECT a.*, m.full_name, m.member_code\nFROM attendance a JOIN members m ON m.id = a.member_id\nWHERE a.deleted_at IS NULL\nORDER BY a.checkin_at DESC LIMIT ?",
-      [limit],
+      `SELECT a.*, m.full_name, m.member_code\nFROM attendance a JOIN members m ON m.id = a.member_id\nWHERE a.deleted_at IS NULL${deptScope.sql}\nORDER BY a.checkin_at DESC LIMIT ?`,
+      [...deptScope.params, limit],
     )
     .map(toRecent);
 }
@@ -682,6 +703,7 @@ export function listAttendanceForMember(
   limit = 30,
 ): AttendanceRow[] {
   requirePermission(actor, "checkin.view_history");
+  assertDepartmentAccess(actor, memberDepartmentById(db, memberId));
   return db.all<AttendanceRow>(
     "SELECT * FROM attendance WHERE deleted_at IS NULL AND member_id = ? ORDER BY checkin_at DESC LIMIT ?",
     [memberId, limit],
@@ -699,6 +721,7 @@ export function deleteAttendance(
     [attendanceId],
   );
   if (!row) throw errNotFound("errors.attendanceNotFound");
+  assertDepartmentAccess(actor, memberDepartmentById(db, row.member_id));
   db.transaction(() => {
     // Idempotent: only the first delete (deleted_at NULL -> stamp) refunds
     // the session; a repeated delete must not refund it again.
@@ -731,6 +754,7 @@ export function restoreAttendance(
     [attendanceId],
   );
   if (!row) throw errNotFound("errors.attendanceNotFound");
+  assertDepartmentAccess(actor, memberDepartmentById(db, row.member_id));
   db.transaction(() => {
     // Idempotent: only restoring an actually-deleted row re-consumes the
     // session; restoring a live (or already-restored) row is a no-op.

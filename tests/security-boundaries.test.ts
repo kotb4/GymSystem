@@ -9,6 +9,7 @@ import { recordPayment } from "@/core/services/payments.service";
 import { createExpense } from "@/core/services/expenses.service";
 import { performCashClose } from "@/core/services/cash.service";
 import { invokeRpc } from "../server/rpc";
+import { _setSessionForTest } from "../server/license/session";
 import * as contextModule from "../server/context";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +31,21 @@ describe("Test 7: Security & Privilege Boundary Penetration Test", () => {
 
     const ctx = contextModule.openDatabase();
     const db = ctx.db;
+    // Activate a trial license for the test DB: the backend license lock
+    // (423 while unlicensed) would otherwise mask the permission/RPC
+    // behaviour these tests actually assert.
+    _setSessionForTest({
+      signatureValid: true,
+      filePresent: true,
+      lastActive: null,
+      payload: {
+        hwid: "GYM-AAAA-BBBB-CCCC-DDDD",
+        gym: "Test Gym",
+        issuedAt: Date.now() - 24 * 60 * 60 * 1000,
+        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        tier: "full",
+      },
+    });
 
     // 1. Setup system owner
     const ownerUser = await setup(db as never, {

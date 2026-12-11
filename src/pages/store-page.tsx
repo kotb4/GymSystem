@@ -1048,7 +1048,7 @@ function ProductsTab() {
     {
       key: "cost",
       header: "التكلفة",
-      render: (r) => <span dir="ltr" className="tabnum text-subtle">{formatMinor(r.costMinor)} ج.م</span>,
+      render: (r) => r.costMinor == null ? "—" : <span dir="ltr" className="tabnum text-subtle">{formatMinor(r.costMinor)} ج.م</span>,
     },
     {
       key: "price",
@@ -1056,7 +1056,7 @@ function ProductsTab() {
       render: (r) => (
         <div>
           <span dir="ltr" className="tabnum font-bold text-neon block">{formatMinor(r.priceMinor)} ج.م</span>
-          {r.costMinor > 0 && (
+          {r.costMinor != null && r.costMinor > 0 && (
             <span className="text-[10px] text-emerald-400 block tabnum font-semibold">
               هامش: {formatMinor(r.priceMinor - r.costMinor)} ج.م
             </span>
@@ -1236,7 +1236,7 @@ function ProductFormModal({ product, onClose, onSaved }: { product: ProductPubli
   const { toast } = useToast();
   const [form, setForm] = useState({
     name: product?.name ?? "",
-    costMajor: product ? String(product.costMinor / 100) : "",
+    costMajor: product?.costMinor != null ? String(product.costMinor / 100) : "",
     priceMajor: product ? String(product.priceMinor / 100) : "",
     stockQty: product ? String(product.stockQty) : "0",
     minStockQty: product ? String(product.minStockQty) : "3",
@@ -2063,7 +2063,7 @@ function ReportsTab() {
     { key: "name", header: t("store.name"), render: (r) => <span className="font-bold">{r.name}</span> },
     { key: "stock", header: t("store.stock"), render: (r) => <Badge variant="danger">{r.stockQty}</Badge> },
     { key: "min", header: t("store.minStock"), render: (r) => <span className="tabnum">{r.minStockQty}</span> },
-    { key: "value", header: t("store.stockCostValue"), render: (r) => <span dir="ltr" className="tabnum">{formatMinor(r.stockQty * r.costMinor)}</span> },
+    { key: "value", header: t("store.stockCostValue"), render: (r) => <span dir="ltr" className="tabnum">{formatMinor(r.stockQty * (r.costMinor ?? 0))}</span> },
   ];
 
   return (

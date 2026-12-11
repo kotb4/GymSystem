@@ -34,6 +34,23 @@ async function boot(dir: string): Promise<{ ctx: BootedCtx; scheduler: typeof im
   vi.resetModules();
   const contextModule = await import("../server/context");
   const ctx = contextModule.openDatabase() as BootedCtx;
+  // Activate a trial license: the scheduler skips work while the backend
+  // license lock is engaged (unlicensed test DB), which is not what these
+  // scheduler tests assert. Imported dynamically so it shares the
+  // resetModules registry with the booted context/scheduler.
+  const { _setSessionForTest } = await import("../server/license/session");
+  _setSessionForTest({
+    signatureValid: true,
+    filePresent: true,
+    lastActive: null,
+    payload: {
+      hwid: "GYM-AAAA-BBBB-CCCC-DDDD",
+      gym: "Test Gym",
+      issuedAt: Date.now() - 24 * 60 * 60 * 1000,
+      expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      tier: "full",
+    },
+  });
   cleanups.push(() => {
     try {
       ctx.driver.close();

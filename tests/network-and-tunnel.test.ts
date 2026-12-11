@@ -6,9 +6,13 @@ import { createTestDb } from "./helpers/test-db";
 describe("Network & Tunnel Server Modules", () => {
   it("resolves cloudflared binary detection gracefully", () => {
     const bin = findCloudflaredBin();
-    expect(bin).toBeTruthy();
+    // cloudflared is bundled/installed on the Windows deployment, but may
+    // legitimately be absent elsewhere (e.g. Linux CI): detection must
+    // resolve gracefully to a path or null, never throw.
+    expect(bin === null || typeof bin === "string").toBe(true);
     const installed = isCloudflaredInstalled();
     expect(typeof installed).toBe("boolean");
+    expect(installed).toBe(bin !== null);
   });
 
   it("returns default tunnel state safely with a test database", () => {

@@ -255,13 +255,15 @@ export function getPeriodReport(
   const subscriptionsRevenueMinor = Number(subTotals?.revenue ?? 0);
   const subscriptionsPayCount = Number(subTotals?.pay_count ?? 0);
 
-  // 2. Store Sales (Non-credit completed sales)
+  // 2. Store Sales: revenue counts non-credit sales only (credit revenue is
+  // recognised via debt repayments below), but COGS counts every completed
+  // sale — the stock left the shelf whether it was paid for or not.
   const storeTotals = db.first<{ revenue: number; cost: number; sales_count: number }>(
-    `SELECT COALESCE(SUM(s.total_minor), 0) AS revenue,
+    `SELECT COALESCE(SUM(CASE WHEN s.is_credit = 0 THEN s.total_minor ELSE 0 END), 0) AS revenue,
             COALESCE(SUM(s.cost_total_minor), 0) AS cost,
-            COUNT(*) AS sales_count
+            COALESCE(SUM(CASE WHEN s.is_credit = 0 THEN 1 ELSE 0 END), 0) AS sales_count
      FROM store_sales s
-     WHERE s.status = 'completed' AND s.is_credit = 0
+     WHERE s.status = 'completed'
      AND s.sold_at BETWEEN ? AND ?${storeBranchClause}${storeUserClause}${storeDept.sql}`,
     [from, to, ...storeBranchParams, ...storeUserParams, ...storeDept.params],
   );
@@ -340,12 +342,15 @@ export function getPeriodReport(
 
   const revenueMinor = totalGrossRevenueMinor;
 
-  // Refunds & Expenses
+  // Refunds & Expenses. Refunds on a cancelled subscription are excluded
+  // together with that subscription's payment (already excluded from
+  // revenue above); counting them here would deduct the refund twice.
   const refunds = db.first<{ total: number }>(
     `SELECT COALESCE(SUM(pr.amount_minor), 0) AS total
      FROM payment_refunds pr
      JOIN payments p ON p.id = pr.payment_id
-     WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}`,
+     WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}
+     AND (p.subscription_id IS NULL OR p.subscription_id NOT IN (SELECT id FROM member_subscriptions WHERE status = 'cancelled'))`,
     [from, to, ...payBranchParams, ...refUserParams, ...payDept.params],
   );
   const refundsMinor = Number(refunds?.total ?? 0);
@@ -615,12 +620,13 @@ export function getPeriodReport(
   );
   for (const r of dailyPt) addDailyRevenue(r.day, Number(r.total));
 
-  // Daily Refunds
+  // Daily Refunds (cancelled-subscription refunds excluded, as above)
   const dailyRefunds = db.all<{ day: string; total: number }>(
     `SELECT substr(pr.created_at, 1, 10) AS day, COALESCE(SUM(pr.amount_minor), 0) AS total
      FROM payment_refunds pr
      JOIN payments p ON p.id = pr.payment_id
      WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}
+     AND (p.subscription_id IS NULL OR p.subscription_id NOT IN (SELECT id FROM member_subscriptions WHERE status = 'cancelled'))
      GROUP BY day`,
     [from, to, ...payBranchParams, ...refUserParams, ...payDept.params],
   );
@@ -902,6 +908,7 @@ export function getPeriodReport(
      JOIN payment_methods pm ON pm.code = p.method_code
      JOIN users u ON u.id = pr.created_by
      WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}
+     AND (p.subscription_id IS NULL OR p.subscription_id NOT IN (SELECT id FROM member_subscriptions WHERE status = 'cancelled'))
      ORDER BY pr.created_at DESC
      LIMIT ? OFFSET ?`,
     [from, to, ...payBranchParams, ...refUserParams, ...payDept.params, pageSize, offsetOf(refundsPage)],
@@ -910,7 +917,8 @@ export function getPeriodReport(
     db.scalar(
       `SELECT COUNT(*) FROM payment_refunds pr
        JOIN payments p ON p.id = pr.payment_id
-       WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}`,
+       WHERE pr.created_at BETWEEN ? AND ?${payBranchClause}${refUserClause}${payDept.sql}
+       AND (p.subscription_id IS NULL OR p.subscription_id NOT IN (SELECT id FROM member_subscriptions WHERE status = 'cancelled'))`,
       [from, to, ...payBranchParams, ...refUserParams, ...payDept.params],
     ) ?? 0,
   );
@@ -1039,7 +1047,8 @@ export function getPeriodReport(
       db.scalar(
         `SELECT COALESCE(SUM(pr.amount_minor), 0) FROM payment_refunds pr
          JOIN payments p ON p.id = pr.payment_id
-         WHERE pr.created_at BETWEEN ? AND ? AND COALESCE(p.branch_id, 'main') = ?${refUserClause}${payDept.sql}`,
+         WHERE pr.created_at BETWEEN ? AND ? AND COALESCE(p.branch_id, 'main') = ?${refUserClause}${payDept.sql}
+         AND (p.subscription_id IS NULL OR p.subscription_id NOT IN (SELECT id FROM member_subscriptions WHERE status = 'cancelled'))`,
         [from, to, b.branchId, ...refUserParams, ...payDept.params],
       ) ?? 0,
     );
@@ -1061,7 +1070,7 @@ export function getPeriodReport(
     const bStoreCogs = Number(
       db.scalar(
         `SELECT COALESCE(SUM(s.cost_total_minor), 0) FROM store_sales s
-         WHERE s.status = 'completed' AND s.is_credit = 0 AND s.sold_at BETWEEN ? AND ?
+         WHERE s.status = 'completed' AND s.sold_at BETWEEN ? AND ?
          AND COALESCE(s.branch_id, 'main') = ?${storeUserClause}${storeDept.sql}`,
         [from, to, b.branchId, ...storeUserParams, ...storeDept.params],
       ) ?? 0,

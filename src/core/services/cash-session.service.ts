@@ -32,6 +32,7 @@ export interface CashSessionRow extends Row {
   inter_shift_gap_minor: number | null;
   gap_reason: string | null;
   gap_expense_id: string | null;
+  closed_ledger_id: number | null;
 }
 
 export interface CashSession {
@@ -136,6 +137,7 @@ export function computeSessionCash(
   openedAt: string,
   untilStamp: string,
   box: CashBox = "gym",
+  sessionId?: string,
 ): SessionCashTotals {
   let boxClause = " AND box = ?";
   let boxParams: string[] = [box];
@@ -165,12 +167,32 @@ export function computeSessionCash(
   // Resolved inter-shift gap expenses are the one deliberate exception: they
   // are dated just before opening precisely so the deficit already reflected
   // in the lower opening balance is not deducted a second time.
-  const previousClosed = db.first<{ closed_at: string }>(
-    "SELECT closed_at FROM cash_sessions WHERE box = ? AND status = 'closed' AND closed_at IS NOT NULL AND closed_at < ? ORDER BY closed_at DESC LIMIT 1",
-    [box, openedAt],
+  // `<=` (not `<`) so a shift reopened in the very second the previous one
+  // closed still sees that previous session; the session being computed is
+  // excluded so recomputing a closed session never picks itself.
+  const previousClosed = db.first<{ closed_at: string; closed_ledger_id: number | null }>(
+    `SELECT closed_at, closed_ledger_id FROM cash_sessions
+     WHERE box = ? AND status = 'closed' AND closed_at IS NOT NULL AND closed_at <= ?
+       ${sessionId ? "AND id != ?" : ""}
+     ORDER BY closed_at DESC, rowid DESC LIMIT 1`,
+    sessionId ? [box, openedAt, sessionId] : [box, openedAt],
   );
   const occurredFrom = previousClosed?.closed_at ?? openedAt;
-  const occurredFromOp = previousClosed ? ">" : ">=";
+  // Same-second handover: movements stamped exactly at the boundary second
+  // are ambiguous by time alone. The previous session's closed_ledger_id
+  // watermark (max ledger id when it closed) splits them exactly: ids at or
+  // below it were already counted in that closing, ids above it belong to
+  // this session. Legacy sessions closed before the watermark existed have
+  // NULL and keep the inclusive boundary (may recount that one second,
+  // never drops this session's movements).
+  const sameSecondHandover = previousClosed != null && previousClosed.closed_at === openedAt;
+  const watermark =
+    sameSecondHandover && previousClosed.closed_ledger_id != null
+      ? Number(previousClosed.closed_ledger_id)
+      : null;
+  const occurredFromOp = previousClosed && !sameSecondHandover ? ">" : ">=";
+  const boundaryTieBreakA = watermark != null ? " AND (occurred_at > ? OR id > ?)" : "";
+  const boundaryTieBreakB = watermark != null ? " AND (created_at > ? OR id > ?)" : "";
 
   const row = db.first<{ cash_in: number; cash_out: number }>(
     `SELECT
@@ -182,10 +204,21 @@ export function computeSessionCash(
         SELECT gap_expense_id FROM cash_sessions WHERE gap_expense_id IS NOT NULL
       ))
       AND (
-        (occurred_at ${occurredFromOp} ? AND occurred_at <= ? AND created_at <= ?)
-        OR (occurred_at < ? AND created_at >= ? AND created_at <= ?)
+        (occurred_at ${occurredFromOp} ? AND occurred_at <= ? AND created_at <= ?${boundaryTieBreakA})
+        OR (occurred_at < ? AND created_at >= ? AND created_at <= ?${boundaryTieBreakB})
       )`,
-    [CASH_METHOD, ...boxParams, occurredFrom, untilStamp, untilStamp, openedAt, openedAt, untilStamp],
+    [
+      CASH_METHOD,
+      ...boxParams,
+      occurredFrom,
+      untilStamp,
+      untilStamp,
+      ...(watermark != null ? [occurredFrom, watermark] : []),
+      openedAt,
+      openedAt,
+      untilStamp,
+      ...(watermark != null ? [openedAt, watermark] : []),
+    ],
   );
   return {
     cashInMinor: Number(row?.cash_in ?? 0),
@@ -402,7 +435,7 @@ export async function closeCashSession(
     }
 
     const stamp = nowStamp();
-    const totals = computeSessionCash(db, row.opened_at, stamp, (row.box ?? "gym") as CashBox);
+    const totals = computeSessionCash(db, row.opened_at, stamp, (row.box ?? "gym") as CashBox, row.id);
     const expected =
       Number(row.opening_balance_minor) + totals.cashInMinor - totals.cashOutMinor;
     if (expected < 0) {
@@ -416,7 +449,7 @@ export async function closeCashSession(
     const difference = roundedCounted - expected;
 
     db.run(
-      "UPDATE cash_sessions SET closed_by = ?, closed_at = ?, expected_closing_minor = ?, counted_closing_minor = ?, difference_minor = ?, close_note = ?, status = 'closed'\nWHERE id = ?",
+      "UPDATE cash_sessions SET closed_by = ?, closed_at = ?, expected_closing_minor = ?, counted_closing_minor = ?, difference_minor = ?, close_note = ?, status = 'closed', closed_ledger_id = (SELECT COALESCE(MAX(id), 0) FROM financial_ledger)\nWHERE id = ?",
       [actor.userId, stamp, expected, roundedCounted, difference, note?.trim() || null, sessionId],
     );
     assignDocNo(db, "cash_closing", sessionId, stamp, actor);
@@ -473,7 +506,7 @@ export function getOpenSessionTotals(
 ): (CashTotalsForOpen & { session: CashSession }) | null {
   const session = getOpenCashSession(db, actor, box);
   if (!session) return null;
-  const totals = computeSessionCash(db, session.openedAt, nowStamp(), session.box);
+  const totals = computeSessionCash(db, session.openedAt, nowStamp(), session.box, session.id);
   const openingMinor = session.openingBalanceMinor;
   return {
     session,
@@ -747,7 +780,7 @@ export async function withdrawByOwner(
     });
   });
 
-  const totals = computeSessionCash(db, openSession.openedAt, nowStamp(), box);
+  const totals = computeSessionCash(db, openSession.openedAt, nowStamp(), box, openSession.id);
   const expectedRemaining = Math.max(0, openSession.openingBalanceMinor + totals.cashInMinor - totals.cashOutMinor);
 
   return {
@@ -807,7 +840,7 @@ export async function depositToDrawer(
     });
   });
 
-  const totals = computeSessionCash(db, openSession.openedAt, nowStamp(), box);
+  const totals = computeSessionCash(db, openSession.openedAt, nowStamp(), box, openSession.id);
   const expectedNewMinor = openSession.openingBalanceMinor + totals.cashInMinor - totals.cashOutMinor;
 
   return {

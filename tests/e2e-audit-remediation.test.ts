@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { execSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHmac } from "node:crypto";
 
 import * as contextModule from "../server/context";
 import { invokeRpc } from "../server/rpc";
+import { _setSessionForTest } from "../server/license/session";
 import { setup, buildActor, login } from "@/core/services/auth.service";
 import { createUser } from "@/core/services/users.service";
 import { createMember, updateMember } from "@/core/services/members.service";
@@ -42,6 +43,7 @@ const HTTP_BASE_URL = `http://127.0.0.1:${HTTP_TEST_PORT}`;
 
 describe("E2E Audit Remediation & Hardening Comprehensive Test Suite", () => {
   let tmpHttpDataDir: string;
+  let tmpDistDir: string;
   let httpServerProcess: ChildProcess | null = null;
 
   beforeAll(async () => {
@@ -50,6 +52,11 @@ describe("E2E Audit Remediation & Hardening Comprehensive Test Suite", () => {
     } catch {}
 
     tmpHttpDataDir = mkdtempSync(join(tmpdir(), "gym-e2e-http-srv-"));
+    // The static/CSP header tests need a dist/index.html to serve; a fresh
+    // checkout has no built frontend, so point the spawned server at a
+    // minimal fixture dist instead of depending on `vite build` output.
+    tmpDistDir = mkdtempSync(join(tmpdir(), "gym-e2e-dist-"));
+    writeFileSync(join(tmpDistDir, "index.html"), "<!doctype html><html><head><title>GymGate</title></head><body></body></html>");
     const serverEnv = { ...process.env, NODE_ENV: "production" };
     delete serverEnv.VITEST;
     httpServerProcess = spawn(process.execPath, ["dist-server/index.cjs"], {
@@ -58,6 +65,7 @@ describe("E2E Audit Remediation & Hardening Comprehensive Test Suite", () => {
         GYMSYSTEM_PORT: String(HTTP_TEST_PORT),
         GYMSYSTEM_HOST: "127.0.0.1",
         GYMSYSTEM_DATA_DIR: tmpHttpDataDir,
+        GYMSYSTEM_DIST: tmpDistDir,
         GYMSYSTEM_NO_OPEN: "1",
       },
       stdio: "pipe",
@@ -93,6 +101,11 @@ describe("E2E Audit Remediation & Hardening Comprehensive Test Suite", () => {
         rmSync(tmpHttpDataDir, { recursive: true, force: true });
       } catch {}
     }
+    if (tmpDistDir) {
+      try {
+        rmSync(tmpDistDir, { recursive: true, force: true });
+      } catch {}
+    }
   });
 
   // --------------------------------------------------------------------------
@@ -113,6 +126,21 @@ describe("E2E Audit Remediation & Hardening Comprehensive Test Suite", () => {
 
     const ctx = contextModule.openDatabase();
     db = ctx.db;
+    // Activate a trial license for the test DB: the backend license lock
+    // (423 while unlicensed) would otherwise mask the permission/RPC
+    // behaviour these tests actually assert.
+    _setSessionForTest({
+      signatureValid: true,
+      filePresent: true,
+      lastActive: null,
+      payload: {
+        hwid: "GYM-AAAA-BBBB-CCCC-DDDD",
+        gym: "Test Gym",
+        issuedAt: Date.now() - 24 * 60 * 60 * 1000,
+        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        tier: "full",
+      },
+    });
 
     // Setup primary owner
     const ownerUser = await setup(db as never, {

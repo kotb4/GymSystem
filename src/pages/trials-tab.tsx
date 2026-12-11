@@ -505,7 +505,8 @@ function ConvertModal({ trial, open, onClose, onSaved }: { trial: Trial; open: b
         trialId: trial.id,
         existingMemberId: existing?.id ?? undefined,
         planId: plan || undefined,
-        price: price ? Number(price) * 100 : undefined,
+        // EGP major units, same as createSubscription's price — not minor.
+        price: price ? Number(price) : undefined,
       });
       toast(
         "success",

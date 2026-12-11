@@ -115,9 +115,9 @@ export function PurchasesPage() {
       setActiveTab("invoices");
       void loadSuppliers();
       api.store.listProducts({ limit: 100 }).then((res) => {
-        setStoreProducts(res.items.map((p) => ({ id: p.id, name: p.name, costMinor: p.costMinor })));
+        setStoreProducts(res.items.map((p) => ({ id: p.id, name: p.name, costMinor: p.costMinor ?? 0 })));
         const targetProd = res.items.find((p) => p.id === locState.defaultProductId);
-        const unitCost = targetProd ? (targetProd.costMinor / 100).toString() : "0";
+        const unitCost = targetProd ? ((targetProd.costMinor ?? 0) / 100).toString() : "0";
         setInvoiceItems([{ productId: locState.defaultProductId!, quantity: 10, unitCostMajor: unitCost }]);
         setInvoiceDate(todayKey());
         setInvoicePaidMajor("0");
@@ -143,7 +143,7 @@ export function PurchasesPage() {
         res.items.map((p) => ({
           id: p.id,
           name: p.name,
-          costMinor: p.costMinor,
+          costMinor: p.costMinor ?? 0,
         })),
       );
     } catch {
@@ -205,7 +205,7 @@ export function PurchasesPage() {
         barcode: quickProductBarcode.trim() || undefined,
       });
 
-      const newProdEntry = { id: created.id, name: created.name, costMinor: created.costMinor };
+      const newProdEntry = { id: created.id, name: created.name, costMinor: created.costMinor ?? 0 };
       setStoreProducts((prev) => [...prev, newProdEntry]);
 
       const targetIdx =
@@ -217,7 +217,7 @@ export function PurchasesPage() {
       updated[targetIdx] = {
         ...updated[targetIdx],
         productId: created.id,
-        unitCostMajor: (created.costMinor / 100).toString(),
+        unitCostMajor: ((created.costMinor ?? 0) / 100).toString(),
       };
       setInvoiceItems(updated);
 

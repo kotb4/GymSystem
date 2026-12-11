@@ -173,6 +173,31 @@ function dayStartStamp(dateKey: string): string {
   return `${dateKey} 00:00:00`;
 }
 
+/**
+ * Excludes ledger rows (`l`) tied to a cancelled subscription: its payments
+ * (direct, `void:` and `cancel:` reversal refs) and its refunds. The excluded
+ * ref_ids are materialised once via UNION ALL and probed through an ephemeral
+ * index; the previous join on
+ * `l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)` is not
+ * sargable and full-scanned payments for every ledger row.
+ */
+const EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER = `
+      AND NOT (l.ref_table = 'payments' AND l.ref_id IN (
+        SELECT _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+        UNION ALL
+        SELECT 'void:' || _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+        UNION ALL
+        SELECT 'cancel:' || _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+      ))
+      AND NOT (l.ref_table = 'payment_refunds' AND l.ref_id IN (
+        SELECT _cr.id FROM payment_refunds _cr
+        JOIN payments _crp ON _crp.id = _cr.payment_id
+        JOIN member_subscriptions _crs ON _crs.id = _crp.subscription_id AND _crs.status = 'cancelled'
+      ))`;
+
 function sumBetween(
   db: Db,
   fromStamp: string,
@@ -185,12 +210,7 @@ function sumBetween(
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds,
       COALESCE(SUM(CASE WHEN l.entry_type = 'payment' AND l.ref_table != 'cash_sessions' THEN 1 ELSE 0 END), 0) AS pay_count
     FROM financial_ledger l
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
-    LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
-    LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
-    LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
-    LEFT JOIN member_subscriptions _lsr ON _lpr.subscription_id = _lsr.id AND _lsr.status = 'cancelled'
-    WHERE ${rangeCondition(fromStamp, toStamp).where} AND _ls.id IS NULL AND _lsr.id IS NULL`,
+    WHERE ${rangeCondition(fromStamp, toStamp).where}${EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER}`,
     [fromStamp, toStamp],
   );
   return {
@@ -213,12 +233,7 @@ function methodBreakdown(db: Db, fromStamp: string, toStamp: string): MethodBrea
       COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow
     FROM financial_ledger l
     LEFT JOIN payment_methods pm ON pm.code = l.method_code
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
-    LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
-    LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
-    LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
-    LEFT JOIN member_subscriptions _lsr ON _lpr.subscription_id = _lsr.id AND _lsr.status = 'cancelled'
-    WHERE ${rangeCondition(fromStamp, toStamp).where} AND _ls.id IS NULL AND _lsr.id IS NULL
+    WHERE ${rangeCondition(fromStamp, toStamp).where}${EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER}
     GROUP BY l.method_code
     ORDER BY inflow DESC, outflow DESC`,
     [fromStamp, toStamp],
@@ -291,12 +306,7 @@ export function getPaymentMethodsBreakdown(
        COUNT(*) AS cnt
      FROM financial_ledger l
      LEFT JOIN payment_methods pm ON pm.code = l.method_code
-     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
-     LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
-     LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
-     LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
-     LEFT JOIN member_subscriptions _lsr ON _lpr.subscription_id = _lsr.id AND _lsr.status = 'cancelled'
-     WHERE l.occurred_at >= ? AND l.occurred_at <= ?${boxClause} AND _ls.id IS NULL AND _lsr.id IS NULL
+     WHERE l.occurred_at >= ? AND l.occurred_at <= ?${boxClause}${EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER}
      GROUP BY l.method_code
      ORDER BY inflow DESC, cnt DESC`,
     [fromStamp, toStamp, ...boxParams],

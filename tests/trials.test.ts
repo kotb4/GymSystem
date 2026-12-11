@@ -244,6 +244,27 @@ describe("trial conversion", () => {
     expect(got.convertedMemberId).toBe(res.memberId);
   });
 
+  it("treats the conversion price as EGP major units (500 EGP, not 50000)", async () => {
+    const plan = await createPlan(db, owner, { name: "باقة سعر مخصص", durationDays: 30, price: 600 });
+    const lead = await leads.createLead(db, owner, {
+      fullName: "سعر التجربة",
+      phone: "01050000003",
+      source: "walk_in",
+      department: "general",
+    });
+    const tr = await trials.createTrial(db, owner, { trialType: "day_7", leadId: lead.id });
+    const res = await trials.convertTrial(db, owner, {
+      trialId: tr.id,
+      planId: plan.id,
+      price: 500,
+    });
+    expect(res.subscriptionId).toBeTruthy();
+    const subPrice = db.scalar("SELECT price FROM member_subscriptions WHERE id = ?", [
+      res.subscriptionId,
+    ]);
+    expect(Number(subPrice)).toBe(500);
+  });
+
   it("rejects converting the same trial twice", async () => {
     const lead = await leads.createLead(db, owner, {
       fullName: "منة التجربة",

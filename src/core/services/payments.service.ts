@@ -150,6 +150,7 @@ export function getPaymentById(db: Db, actor: ServiceActor, paymentId: string): 
   requirePermission(actor, "payments.view");
   const row = getPaymentRow(db, paymentId);
   if (!row) throw errNotFound("errors.finance.paymentNotFound");
+  assertDepartmentAccess(actor, memberDepartmentById(db, String(row.member_id)));
   return mapRow(row);
 }
 

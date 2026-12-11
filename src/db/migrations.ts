@@ -2471,6 +2471,28 @@ CREATE INDEX IF NOT EXISTS idx_backups_created ON backups_log(created_at);`,
         "UPDATE payment_methods SET is_active = 0, label_ar = 'تحويل بنكي' WHERE code = 'transfer'",
       ],
     },
+    {
+      // Ledger-id watermark at cash-session close. Timestamps have
+      // one-second resolution, so when a shift is reopened in the same
+      // second the previous one closed, occurred_at/created_at alone
+      // cannot tell which movements the closed shift already counted;
+      // computeSessionCash uses this watermark as the tie-breaker.
+      version: 68,
+      statements: [],
+      callback: (db: Db) => {
+        const exists =
+          db.count(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'cash_sessions'",
+          ) > 0;
+        if (!exists) return;
+        const cols = new Set(
+          db.all<{ name: string }>("PRAGMA table_info(cash_sessions)").map((c) => c.name),
+        );
+        if (!cols.has("closed_ledger_id")) {
+          db.exec("ALTER TABLE cash_sessions ADD COLUMN closed_ledger_id INTEGER");
+        }
+      },
+    },
   ];
 }
 

@@ -379,26 +379,58 @@ interface LedgerDay {
   refunds: number;
 }
 
+/**
+ * Excludes ledger rows (`l`) tied to a cancelled subscription: its payments
+ * (direct, `void:` and `cancel:` reversal refs) and its refunds. The excluded
+ * ref_ids are materialised once via UNION ALL and probed through an ephemeral
+ * index; the previous join on
+ * `l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)` is not
+ * sargable and full-scanned payments for every ledger row.
+ */
+const EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER = `
+      AND NOT (l.ref_table = 'payments' AND l.ref_id IN (
+        SELECT _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+        UNION ALL
+        SELECT 'void:' || _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+        UNION ALL
+        SELECT 'cancel:' || _cp.id FROM payments _cp
+        JOIN member_subscriptions _cs ON _cs.id = _cp.subscription_id AND _cs.status = 'cancelled'
+      ))
+      AND NOT (l.ref_table = 'payment_refunds' AND l.ref_id IN (
+        SELECT _cr.id FROM payment_refunds _cr
+        JOIN payments _crp ON _crp.id = _cr.payment_id
+        JOIN member_subscriptions _crs ON _crs.id = _crp.subscription_id AND _crs.status = 'cancelled'
+      ))`;
+
 /** Revenue/expenses per day from financial_ledger (excludes cancelled-sub rows, mirrors finance.service). */
 function ledgerDayMap(db: Db, fromKey: string, toKey: string, branchId?: string): Map<string, DayPoint> {
   const fromStamp = `${fromKey} 00:00:00`;
   const toStamp = `${addDaysKey(toKey, 1)} 00:00:00`;
   const targetBranch = branchId && branchId !== "all" ? branchId : undefined;
   const branchClause = targetBranch ? " AND COALESCE(_lp.branch_id, _le.branch_id, _lpr.branch_id, 'main') = ?" : "";
+  // Branch attribution joins only when filtering by branch; each is a PK
+  // equality lookup (the payment id is recovered by stripping any
+  // void:/cancel: reversal prefix from ref_id).
+  const branchJoins = targetBranch
+    ? `
+    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND _lp.id = CASE
+      WHEN substr(l.ref_id, 1, 5) = 'void:' THEN substr(l.ref_id, 6)
+      WHEN substr(l.ref_id, 1, 7) = 'cancel:' THEN substr(l.ref_id, 8)
+      ELSE l.ref_id END
+    LEFT JOIN expenses _le ON l.ref_table = 'expenses' AND l.ref_id = _le.id
+    LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
+    LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id`
+    : "";
   const params = targetBranch ? [fromStamp, toStamp, targetBranch] : [fromStamp, toStamp];
   const rows = db.all<LedgerDay>(
     `SELECT substr(l.occurred_at, 1, 10) AS day,
       COALESCE(SUM(CASE WHEN l.direction = 1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_payment') THEN l.amount_minor ELSE 0 END), 0) AS inflow,
       COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds
-    FROM financial_ledger l
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
-    LEFT JOIN expenses _le ON l.ref_table = 'expenses' AND l.ref_id = _le.id
-    LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
-    LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
-    LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
-    LEFT JOIN member_subscriptions _lsr ON _lpr.subscription_id = _lsr.id AND _lsr.status = 'cancelled'
-    WHERE l.occurred_at >= ? AND l.occurred_at < ? AND _ls.id IS NULL AND _lsr.id IS NULL${branchClause}
+    FROM financial_ledger l${branchJoins}
+    WHERE l.occurred_at >= ? AND l.occurred_at < ?${EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER}${branchClause}
     GROUP BY day`,
     params,
   );
@@ -407,7 +439,7 @@ function ledgerDayMap(db: Db, fromKey: string, toKey: string, branchId?: string)
   const storeCogsRows = db.all<{ day: string; cogs: number }>(
     `SELECT substr(s.sold_at, 1, 10) AS day, COALESCE(SUM(s.cost_total_minor), 0) AS cogs
      FROM store_sales s
-     WHERE s.status = 'completed' AND s.is_credit = 0 AND s.sold_at >= ? AND s.sold_at < ?${storeBranchClause}
+     WHERE s.status = 'completed' AND s.sold_at >= ? AND s.sold_at < ?${storeBranchClause}
      GROUP BY day`,
     params,
   );
@@ -670,7 +702,7 @@ export function getDashboardOverview(
         COALESCE(SUM(CASE WHEN l.ref_table = 'quick_sessions' AND l.direction = 1 THEN l.amount_minor ELSE 0 END), 0) AS quick_minor,
         COALESCE(SUM(CASE WHEN l.ref_table = 'private_trainings' AND l.direction = 1 THEN l.amount_minor ELSE 0 END), 0) AS pt_minor
       FROM financial_ledger l
-      WHERE l.occurred_at >= ? AND l.occurred_at < ?`,
+      WHERE l.occurred_at >= ? AND l.occurred_at < ?${EXCLUDE_CANCELLED_SUBSCRIPTION_LEDGER}`,
       [fromStamp, toStamp],
     );
 

@@ -91,7 +91,7 @@ export interface ProductPublic {
   categoryName: string | null;
   sku: string | null;
   barcode: string | null;
-  costMinor: number;
+  costMinor: number | null;
   priceMinor: number;
   stockQty: number;
   minStockQty: number;
@@ -103,7 +103,7 @@ export interface ProductPublic {
 const PRODUCT_SELECT =
   "SELECT p.*, pc.name_ar AS category_name FROM products p LEFT JOIN product_categories pc ON pc.id = p.category_id";
 
-function mapProduct(r: Row): ProductPublic {
+function mapProduct(r: Row, canSeeCost: boolean): ProductPublic {
   const stockQty = num(r.stock_qty);
   return {
     id: str(r.id),
@@ -112,7 +112,7 @@ function mapProduct(r: Row): ProductPublic {
     categoryName: r.category_name == null ? null : str(r.category_name),
     sku: r.sku == null ? null : str(r.sku),
     barcode: r.barcode == null ? null : str(r.barcode),
-    costMinor: num(r.cost_minor),
+    costMinor: canSeeCost ? num(r.cost_minor) : null,
     priceMinor: num(r.price_minor),
     stockQty,
     minStockQty: num(r.min_stock_qty),
@@ -126,7 +126,7 @@ export function getProduct(db: Db, actor: ServiceActor, productId: string): Prod
 requirePermission(actor, "store.view");
 const row = db.first<Row>(`${PRODUCT_SELECT} WHERE p.id = ?`, [productId]);
 if (!row) throw errNotFound("errors.store.productNotFound");
-return mapProduct(row);
+return mapProduct(row, roleHasPermission(actor.roleId, "store.profit"));
 }
 
 /**
@@ -200,7 +200,8 @@ export function listProducts(db: Db, actor: ServiceActor, query: ProductListQuer
     `${PRODUCT_SELECT} ${where} ORDER BY p.name LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize],
   );
-  return { items: rows.map(mapProduct), total };
+  const canSeeCost = roleHasPermission(actor.roleId, "store.profit");
+  return { items: rows.map((r) => mapProduct(r, canSeeCost)), total };
 }
 
 function assertBarcodeFree(db: Db, barcode: string | null | undefined, excludeId?: string): void {
@@ -260,7 +261,9 @@ export async function updateProduct(
         patch.categoryId !== undefined ? patch.categoryId : row.category_id,
         patch.sku !== undefined ? patch.sku?.trim() || null : row.sku,
         patch.barcode !== undefined ? patch.barcode?.trim() || null : row.barcode,
-        patch.costMinor !== undefined ? Math.round(patch.costMinor) : num(row.cost_minor),
+        patch.costMinor !== undefined && roleHasPermission(actor.roleId, "store.profit")
+          ? Math.round(patch.costMinor)
+          : num(row.cost_minor),
         patch.priceMinor !== undefined ? Math.round(patch.priceMinor) : num(row.price_minor),
         patch.minStockQty !== undefined ? Number(patch.minStockQty) : num(row.min_stock_qty),
         patch.supplierName !== undefined ? patch.supplierName?.trim() || null : row.supplier_name,
@@ -293,6 +296,7 @@ export function listStockMovements(
   query: { productId?: string; limit?: number } = {},
 ): StockMovementRow[] {
   requirePermission(actor, "store.view");
+  const canSeeCost = roleHasPermission(actor.roleId, "store.profit");
   const limit = Math.min(300, Math.max(1, query.limit ?? 80));
   const conditions: string[] = [];
   const params: Num[] = [];
@@ -312,7 +316,7 @@ export function listStockMovements(
       movementType: str(r.movement_type),
       delta: num(r.delta),
       resultQty: num(r.result_qty),
-      unitCostMinor: r.unit_cost_minor == null ? null : num(r.unit_cost_minor),
+      unitCostMinor: !canSeeCost || r.unit_cost_minor == null ? null : num(r.unit_cost_minor),
       notes: r.notes == null ? null : str(r.notes),
       createdAt: str(r.created_at),
     }));
@@ -564,7 +568,14 @@ export async function createSale(db: Db, actor: ServiceActor, input: CreateSaleI
   const isCredit = Boolean(input.isCredit);
   if (isCredit) requirePermission(actor, "store.credit");
   if (isCredit && !input.memberId) throw errValidation("errors.store.creditNeedsMember");
-  if (isCredit && input.memberId) {
+  if (input.memberId) {
+    const member = db.first<Row>("SELECT id, deleted_at FROM members WHERE id = ?", [input.memberId]);
+    if (!member || member.deleted_at != null) throw errNotFound("errors.memberNotFound");
+  }
+  // Any member-linked sale (cash or credit) must pass the department gate
+  // BEFORE anything is saved — otherwise getSale would reject a sale that
+  // already committed (stock/ledger included).
+  if (input.memberId) {
     assertDepartmentAccess(actor, memberDepartmentById(db, String(input.memberId)));
   }
 
@@ -1281,16 +1292,23 @@ export function getStoreStats(
   const canSeeProfit = roleHasPermission(actor.roleId, "store.profit");
   const from = `${range.fromKey} 00:00:00`;
   const to = `${range.toKey} 23:59:59`;
+  const deptScoped = Boolean(departmentScopeCondition(actor, "m").sql);
+  const deptCond = deptScoped ? " AND (m.department IN (?, 'general') OR m.id IS NULL)" : "";
+  const deptParams: Num[] = deptScoped ? [(actor.department ?? "general") as string] : [];
   const agg = db.first<Row>(
-    "SELECT COUNT(*) AS cnt, COALESCE(SUM(total_minor),0) AS rev, COALESCE(SUM(cost_total_minor),0) AS cost\nFROM store_sales WHERE status = 'completed' AND sold_at BETWEEN ? AND ?",
-    [from, to],
+    `SELECT COUNT(*) AS cnt, COALESCE(SUM(s.total_minor),0) AS rev, COALESCE(SUM(s.cost_total_minor),0) AS cost
+FROM store_sales s LEFT JOIN members m ON m.id = s.member_id WHERE s.status = 'completed' AND s.sold_at BETWEEN ? AND ?${deptCond}`,
+    [from, to, ...deptParams],
   );
   const returns = db.first<Row>(
-    "SELECT COALESCE(SUM(r.total_minor),0) AS rev, COALESCE(SUM(COALESCE((SELECT SUM(unit_cost_minor * qty) FROM store_return_items WHERE return_id = r.id), 0)),0) AS cost\nFROM store_returns r JOIN store_sales s ON s.id = r.sale_id WHERE s.status = 'completed' AND r.created_at BETWEEN ? AND ?",
-    [from, to],
+    `SELECT COALESCE(SUM(r.total_minor),0) AS rev, COALESCE(SUM(COALESCE((SELECT SUM(unit_cost_minor * qty) FROM store_return_items WHERE return_id = r.id), 0)),0) AS cost
+FROM store_returns r JOIN store_sales s ON s.id = r.sale_id LEFT JOIN members m ON m.id = s.member_id WHERE s.status = 'completed' AND r.created_at BETWEEN ? AND ?${deptCond}`,
+    [from, to, ...deptParams],
   );
   const credit = db.first<Row>(
-    "SELECT COUNT(*) AS cnt, COALESCE(SUM(original_minor - paid_minor),0) AS rem\nFROM store_debts WHERE status = 'open'",
+    `SELECT COUNT(*) AS cnt, COALESCE(SUM(d.original_minor - d.paid_minor),0) AS rem
+FROM store_debts d LEFT JOIN members m ON m.id = d.member_id WHERE d.status = 'open'${deptCond}`,
+    deptParams,
   );
   const lowStock = Number(
     db.scalar("SELECT COUNT(*) FROM products WHERE is_active = 1 AND stock_qty <= min_stock_qty") ?? 0,
@@ -1506,5 +1524,5 @@ export function listLowStockProducts(
     `${PRODUCT_SELECT} WHERE p.is_active = 1 AND p.stock_qty <= p.min_stock_qty ORDER BY (p.stock_qty - p.min_stock_qty) ASC LIMIT ?`,
     [limit],
   );
-  return rows.map(mapProduct);
+  return rows.map((r) => mapProduct(r, true));
 }

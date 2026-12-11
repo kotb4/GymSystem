@@ -5,7 +5,7 @@ import { getDashboardOverview } from "@/core/services/dashboard.service";
 import { listLedgerEntries } from "@/core/services/finance.service";
 import { countCheckInsOnDate } from "@/core/services/attendance.service";
 import { createTestDb } from "./helpers/test-db";
-import { nowStamp, todayKey } from "@/core/dates";
+import { addDaysKey, nowStamp, todayKey } from "@/core/dates";
 
 describe("Test 3: Massive Data Volume Scaling Test", () => {
   it(
@@ -78,7 +78,7 @@ describe("Test 3: Massive Data Volume Scaling Test", () => {
             const memberId = `mem-${(i % MEMBERS_COUNT).toString().padStart(6, "0")}`;
             const cardId = `crd-${(i % MEMBERS_COUNT).toString().padStart(6, "0")}`;
             const dayOffset = (i % 30);
-            const dateStr = `2026-10-${(1 + (dayOffset % 28)).toString().padStart(2, "0")}`;
+            const dateStr = addDaysKey(todayKey(), -(dayOffset % 28));
             const checkinAt = `${dateStr} 14:00:00`;
             const docNo = `B1-ATT-2026-${(i + 1).toString().padStart(6, "0")}`;
 
@@ -101,7 +101,7 @@ describe("Test 3: Massive Data Volume Scaling Test", () => {
           for (let i = b; i < b + BATCH_SIZE; i++) {
             const payId = `pay-${i.toString().padStart(6, "0")}`;
             const memberId = `mem-${(i % MEMBERS_COUNT).toString().padStart(6, "0")}`;
-            const paidAt = `2026-10-${(1 + (i % 28)).toString().padStart(2, "0")} 12:00:00`;
+            const paidAt = `${addDaysKey(todayKey(), -(i % 28))} 12:00:00`;
             const amountMinor = 50000; // 500 EGP
             const receiptNo = `B1-RCP-2026-${(i + 1).toString().padStart(6, "0")}`;
 
@@ -200,7 +200,7 @@ describe("Test 3: Massive Data Volume Scaling Test", () => {
 
       // Benchmark single day attendance count
       const attDay0 = performance.now();
-      const dayCount = countCheckInsOnDate(db, "2026-10-15");
+      const dayCount = countCheckInsOnDate(db, addDaysKey(todayKey(), -14));
       const attDay = performance.now() - attDay0;
       console.log(`  -> Single Day Check-in Count over 50k attendance: ${attDay.toFixed(2)} ms (Count: ${dayCount})`);
       expect(attDay).toBeLessThan(50);

@@ -155,20 +155,22 @@ describe("Financial Reports Suite - Consolidated Revenue, P&L, Receivables & Liq
 
     // Verify Income Statement (P&L):
     // Total Revenue: 218,000
-    // COGS: 2 items * 6,000 = 12,000 minor (from store sale)
+    // COGS: cash sale 2 * 6,000 + credit sale 3 * 6,000 = 30,000 minor
+    // (stock left the shelf on the credit sale too, even though only
+    // 10,000 of its 30,000 price has been repaid so far)
     // Refunds: 0
-    // Gross Profit = 218,000 - 12,000 = 206,000 minor
+    // Gross Profit = 218,000 - 30,000 = 188,000 minor
     // Expenses = 30,000 + 5,000 = 35,000 minor
-    // Net Profit = 206,000 - 35,000 = 171,000 minor
+    // Net Profit = 188,000 - 35,000 = 153,000 minor
     const pnl = report.incomeStatement;
     expect(pnl.totalRevenueMinor).toBe(218_000);
-    expect(pnl.cogsMinor).toBe(12_000);
-    expect(pnl.grossProfitMinor).toBe(206_000);
+    expect(pnl.cogsMinor).toBe(30_000);
+    expect(pnl.grossProfitMinor).toBe(188_000);
     expect(pnl.totalExpensesMinor).toBe(35_000);
     expect(pnl.rentUtilitiesExpensesMinor).toBe(30_000);
     expect(pnl.maintenanceExpensesMinor).toBe(5_000);
-    expect(pnl.netProfitMinor).toBe(171_000);
-    expect(pnl.netMarginPercent).toBe(Math.round((171_000 / 218_000) * 100));
+    expect(pnl.netProfitMinor).toBe(153_000);
+    expect(pnl.netMarginPercent).toBe(Math.round((153_000 / 218_000) * 100));
 
     // Verify Receivables & Aging:
     // Subscriptions remaining: 150,000 - 100,000 = 50,000 minor

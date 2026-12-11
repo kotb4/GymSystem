@@ -164,6 +164,50 @@ describe("sales", () => {
     expect(refreshed.stockQty).toBe(8);
   });
 
+  it("rejects a cash sale linked to a member from another department, saving nothing", async () => {
+    const menReception = buildActor(
+      await createUser(db, owner, {
+        username: "men-reception",
+        password: "Men-Reception-123!",
+        fullName: "استقبال رجال",
+        roleId: "reception",
+        department: "men",
+      }),
+    );
+    const womenMember = await createMember(db, owner, {
+      fullName: "عضوة سيدات",
+      phone: "01099990001",
+      gender: "female",
+      department: "women",
+    });
+    const p = await seedProduct({ stockQty: 5, priceMinor: 10000 });
+    const movementsBefore = db.count(
+      "SELECT COUNT(*) FROM stock_movements WHERE product_id = ? AND movement_type = 'sale'",
+      [p.id],
+    );
+
+    await expect(
+      createSale(db, menReception, {
+        items: [{ productId: p.id, qty: 1 }],
+        methodCode: "cash",
+        memberId: womenMember.id,
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      messageKey: "errors.departmentAccessDenied",
+    });
+
+    // Nothing was persisted: no sale, no stock movement, stock untouched.
+    expect(db.count("SELECT COUNT(*) FROM store_sales WHERE member_id = ?", [womenMember.id])).toBe(0);
+    expect(
+      db.count(
+        "SELECT COUNT(*) FROM stock_movements WHERE product_id = ? AND movement_type = 'sale'",
+        [p.id],
+      ),
+    ).toBe(movementsBefore);
+    expect(getProduct(db, owner, p.id).stockQty).toBe(5);
+  });
+
   it("creates a credit sale with store debt", async () => {
     const m = await member();
     const p = await seedProduct({ stockQty: 5, priceMinor: 10000 });

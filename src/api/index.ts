@@ -612,7 +612,7 @@ export interface ProductPublic {
   categoryName: string | null;
   sku: string | null;
   barcode: string | null;
-  costMinor: number;
+  costMinor: number | null;
   priceMinor: number;
   stockQty: number;
   minStockQty: number;
