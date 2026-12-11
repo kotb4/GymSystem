@@ -392,7 +392,7 @@ function ledgerDayMap(db: Db, fromKey: string, toKey: string, branchId?: string)
       COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow,
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds
     FROM financial_ledger l
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
+    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
     LEFT JOIN expenses _le ON l.ref_table = 'expenses' AND l.ref_id = _le.id
     LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
     LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id

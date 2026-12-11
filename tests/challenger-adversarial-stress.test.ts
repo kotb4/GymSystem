@@ -377,24 +377,21 @@ describe("CHALLENGER 1: Empirical Adversarial Stress Testing", () => {
       expect(debt?.original_minor).toBe(30000);
       expect(debt?.paid_minor).toBe(0);
 
-      // 3. Attempting to return an unsettled credit sale -> strictly rejected
+      // 3. Returning on an unsettled credit sale reduces the debt first
+      // (300.00 -> 150.00) and pays no cash.
       const saleDetail = getSale(db, owner, sale.id);
-      let errReturnCredit: AppError | null = null;
-      try {
-        await returnStoreSale(db, owner, {
-          saleId: sale.id,
-          lines: [{ saleItemId: saleDetail.items[0].id, qty: 1 }],
-        });
-      } catch (e) {
-        errReturnCredit = e as AppError;
-      }
-      expect(errReturnCredit).toBeInstanceOf(AppError);
-      expect(errReturnCredit?.messageKey).toBe("errors.store.returnCreditNotAllowed");
+      const firstRet = await returnStoreSale(db, owner, {
+        saleId: sale.id,
+        lines: [{ saleItemId: saleDetail.items[0].id, qty: 1 }],
+      });
+      expect(firstRet.totalMinor).toBe(15000);
+      expect(getSale(db, owner, sale.id).debtRemainingMinor).toBe(15000);
+      expect(db.count("SELECT COUNT(*) FROM financial_ledger WHERE entry_type = 'refund'")).toBe(0);
 
-      // 4. Repay debt completely
+      // 4. Repay the remaining debt completely
       await repayStoreDebt(db, owner, {
         debtId: debt!.id,
-        amountMinor: 30000,
+        amountMinor: 15000,
         methodCode: "cash",
       });
 
@@ -412,8 +409,8 @@ describe("CHALLENGER 1: Empirical Adversarial Stress Testing", () => {
         reason: "استرجاع بعد سداد الآجل",
       });
       expect(ret.totalMinor).toBe(15000);
-      // Stock restored to 9 (10 - 2 + 1)
-      expect(getProduct(db, owner, prod.id).stockQty).toBe(9);
+      // Stock restored to 10 (10 - 2 + 1 + 1)
+      expect(getProduct(db, owner, prod.id).stockQty).toBe(10);
     });
 
     it("2.4 prevents returning more items than purchased or remaining", async () => {

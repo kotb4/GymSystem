@@ -3,9 +3,25 @@ import type { Db } from "../src/db/engine";
 import { nowStamp, stampAfterSeconds } from "../src/core/dates";
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
+/**
+ * Absolute session lifetime cap. The 12h TTL above is a sliding idle
+ * window refreshed on every request, so without this cap a session used
+ * at least once per 12h lived forever. 7 days from creation forces a
+ * weekly re-login without disturbing daily reception work.
+ */
+export const SESSION_ABSOLUTE_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function hashSessionToken(token: string): string {
+  return hashToken(token);
+}
+
+function absoluteExpiryStamp(createdAt: string): string {
+  const created = new Date(createdAt.replace(" ", "T")).getTime();
+  return nowStamp(new Date(created + SESSION_ABSOLUTE_TTL_SECONDS * 1000));
 }
 
 export const SESSION_COOKIE = "gymsystem_session";
@@ -33,19 +49,21 @@ export function resolveSessionUser(
 ): { id: string } | null {
   if (!token) return null;
   const tokenHash = hashToken(token);
-  const row = db.first<{ user_id: string; expires_at: string }>(
-    "SELECT user_id, expires_at FROM auth_sessions WHERE token_hash = ?",
+  const row = db.first<{ user_id: string; created_at: string; expires_at: string }>(
+    "SELECT user_id, created_at, expires_at FROM auth_sessions WHERE token_hash = ?",
     [tokenHash],
   );
   if (!row) return null;
-  if (row.expires_at <= nowStamp()) {
+  const cap = absoluteExpiryStamp(row.created_at);
+  if (row.expires_at <= nowStamp() || cap <= nowStamp()) {
     db.run("DELETE FROM auth_sessions WHERE token_hash = ?", [tokenHash]);
     return null;
   }
-  // sliding window refresh
+  // sliding window refresh, never past the absolute cap
+  const sliding = stampAfterSeconds(SESSION_TTL_SECONDS);
   db.run("UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?", [
     nowStamp(),
-    stampAfterSeconds(SESSION_TTL_SECONDS),
+    sliding < cap ? sliding : cap,
     tokenHash,
   ]);
   return { id: row.user_id };

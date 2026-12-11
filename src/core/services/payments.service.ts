@@ -335,6 +335,68 @@ export function insertLedgerEntry(db: Db, input: LedgerInput): number {
   );
 }
 
+/**
+ * Reconciles the single reversal ledger entry for a payment with its current
+ * state. The entry is keyed distinctly per operation — `void:<paymentId>`
+ * when the payment itself is voided, `cancel:<paymentId>` when its
+ * subscription is cancelled — so voiding and cancelling never share (and
+ * undoing one never deletes) the other's entry. The amount is always
+ * paid − refunded, so a cancel after a (partial or full) refund reverses
+ * only the remainder still held, never double-deducting the refunded part.
+ * Idempotent: re-running replaces the entry with an identical one (keeping
+ * the original occurred_at), and the legacy shared key (bare paymentId) is
+ * migrated to the distinct key on the first transition that touches it.
+ * Caller must run inside a transaction.
+ */
+export function syncPaymentReversalEntry(db: Db, actor: ServiceActor, paymentId: string): void {
+  const row = db.first<{
+    member_id: string;
+    method_code: string;
+    paid_amount_minor: number;
+    refunded_amount_minor: number;
+    status: string;
+    sub_status: string | null;
+  }>(
+    `SELECT p.member_id, p.method_code, p.paid_amount_minor, p.refunded_amount_minor, p.status,
+            s.status AS sub_status
+     FROM payments p LEFT JOIN member_subscriptions s ON s.id = p.subscription_id
+     WHERE p.id = ?`,
+    [paymentId],
+  );
+  if (!row) return;
+  const refIds = [paymentId, `void:${paymentId}`, `cancel:${paymentId}`];
+  const existing = db.all<{ occurred_at: string }>(
+    `SELECT occurred_at FROM financial_ledger
+     WHERE ref_table = 'payments' AND entry_type = 'reversal_payment'
+       AND ref_id IN (?, ?, ?) ORDER BY occurred_at ASC`,
+    refIds,
+  );
+  db.run(
+    `DELETE FROM financial_ledger
+     WHERE ref_table = 'payments' AND entry_type = 'reversal_payment'
+       AND ref_id IN (?, ?, ?)`,
+    refIds,
+  );
+  const kind =
+    row.status === "voided" ? "void" : row.sub_status === "cancelled" ? "cancel" : null;
+  const amountMinor = Math.max(
+    0,
+    Number(row.paid_amount_minor) - Number(row.refunded_amount_minor ?? 0),
+  );
+  if (!kind || amountMinor <= 0) return;
+  insertLedgerEntry(db, {
+    entryType: "reversal_payment",
+    refTable: "payments",
+    refId: `${kind}:${paymentId}`,
+    memberId: row.member_id,
+    methodCode: row.method_code,
+    direction: -1,
+    amountMinor,
+    occurredAt: existing[0]?.occurred_at ?? nowStamp(),
+    actor,
+  });
+}
+
 export type RefundPaymentInput = {
   paymentId: string;
   amountMinor: number;
@@ -413,6 +475,9 @@ export async function refundPayment(
       occurredAt: stamp,
       actor,
     });
+    // If the subscription is already cancelled, its cancel reversal must
+    // shrink by this refund instead of double-deducting it.
+    syncPaymentReversalEntry(db, actor, paymentId);
     recordAudit(db, actor, "REFUND_CREATED", "payment_refund", refundId, {
       paymentId,
       memberCode: row.member_code,
@@ -448,26 +513,7 @@ export async function voidPayment(
       "UPDATE payments SET status = 'voided', voided_by = ?, voided_at = ?, void_reason = ?, updated_at = ? WHERE id = ?",
       [actor.userId, stamp, trimmedReason, stamp, paymentId],
     );
-    if (Number(row.paid_amount_minor) > 0) {
-      const alreadyReversed =
-        db.count(
-          "SELECT COUNT(*) FROM financial_ledger WHERE ref_table = 'payments' AND ref_id = ? AND entry_type = 'reversal_payment'",
-          [paymentId],
-        ) > 0;
-      if (!alreadyReversed) {
-        insertLedgerEntry(db, {
-          entryType: "reversal_payment",
-          refTable: "payments",
-          refId: paymentId,
-          memberId: row.member_id,
-          methodCode: row.method_code,
-          direction: -1,
-          amountMinor: Number(row.paid_amount_minor),
-          occurredAt: stamp,
-          actor,
-        });
-      }
-    }
+    syncPaymentReversalEntry(db, actor, paymentId);
     recordAudit(db, actor, "PAYMENT_VOIDED", "payment", paymentId, {
       reason: trimmedReason,
       paidMinor: Number(row.paid_amount_minor),
@@ -495,10 +541,9 @@ export async function unvoidPayment(
       "UPDATE payments SET status = ?, voided_by = NULL, voided_at = NULL, void_reason = NULL, updated_at = ? WHERE id = ?",
       [originalStatus, stamp, paymentId],
     );
-    db.run(
-      "DELETE FROM financial_ledger WHERE ref_table = 'payments' AND ref_id = ? AND entry_type = 'reversal_payment'",
-      [paymentId],
-    );
+    // Removes the void reversal; if the subscription is cancelled, the
+    // distinct cancel reversal is restored instead of resurrecting revenue.
+    syncPaymentReversalEntry(db, actor, paymentId);
     recordAudit(db, actor, "PAYMENT_RESTORED", "payment", paymentId, {
       paidMinor: Number(row.paid_amount_minor),
     });
@@ -543,6 +588,7 @@ export async function undoRefund(
       "DELETE FROM financial_ledger WHERE ref_table = 'payment_refunds' AND ref_id = ? AND entry_type = 'refund'",
       [refund.id],
     );
+    syncPaymentReversalEntry(db, actor, paymentId);
     recordAudit(db, actor, "REFUND_UNDONE", "payment", paymentId, {
       refundId: refund.id,
       amountMinor: Number(refund.amount_minor),

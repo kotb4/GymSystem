@@ -153,9 +153,39 @@ export function computeSessionCash(
     }
   }
 
+  // A cash movement must land in exactly one session's closing, even when it
+  // was dated/recorded outside that session's [opened_at, closed_at] window:
+  //  - occurred after the previous session closed (incl. between shifts) and
+  //    recorded by this session's end -> this session. With no previous
+  //    session, only movements from this session's opening onward count, so
+  //    pre-history already reflected in the opening balance is not swept in.
+  //  - backdated to before this session opened but recorded during it (late
+  //    recording) -> this session; the already-closed session it was dated
+  //    into keeps its stored closing untouched.
+  // Resolved inter-shift gap expenses are the one deliberate exception: they
+  // are dated just before opening precisely so the deficit already reflected
+  // in the lower opening balance is not deducted a second time.
+  const previousClosed = db.first<{ closed_at: string }>(
+    "SELECT closed_at FROM cash_sessions WHERE box = ? AND status = 'closed' AND closed_at IS NOT NULL AND closed_at < ? ORDER BY closed_at DESC LIMIT 1",
+    [box, openedAt],
+  );
+  const occurredFrom = previousClosed?.closed_at ?? openedAt;
+  const occurredFromOp = previousClosed ? ">" : ">=";
+
   const row = db.first<{ cash_in: number; cash_out: number }>(
-    `SELECT\n      COALESCE(SUM(CASE WHEN direction = 1 THEN amount_minor ELSE 0 END), 0) AS cash_in,\n      COALESCE(SUM(CASE WHEN direction = -1 THEN amount_minor ELSE 0 END), 0) AS cash_out\n    FROM financial_ledger\n    WHERE method_code = ? AND occurred_at >= ? AND occurred_at <= ?${boxClause}`,
-    [CASH_METHOD, openedAt, untilStamp, ...boxParams],
+    `SELECT
+      COALESCE(SUM(CASE WHEN direction = 1 THEN amount_minor ELSE 0 END), 0) AS cash_in,
+      COALESCE(SUM(CASE WHEN direction = -1 THEN amount_minor ELSE 0 END), 0) AS cash_out
+    FROM financial_ledger
+    WHERE method_code = ?${boxClause}
+      AND NOT (ref_table = 'expenses' AND ref_id IN (
+        SELECT gap_expense_id FROM cash_sessions WHERE gap_expense_id IS NOT NULL
+      ))
+      AND (
+        (occurred_at ${occurredFromOp} ? AND occurred_at <= ? AND created_at <= ?)
+        OR (occurred_at < ? AND created_at >= ? AND created_at <= ?)
+      )`,
+    [CASH_METHOD, ...boxParams, occurredFrom, untilStamp, untilStamp, openedAt, openedAt, untilStamp],
   );
   return {
     cashInMinor: Number(row?.cash_in ?? 0),

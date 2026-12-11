@@ -319,6 +319,8 @@ export interface ServiceActor extends ActorLike {
   /** Department scoping for data isolation; 'general' sees everything allowed by role. */
   department?: DepartmentScope;
   isDeveloper?: boolean;
+  /** Hash of the caller's own session token; set server-side only. */
+  sessionTokenHash?: string;
 }
 
 let dbGrants: Record<string, ReadonlySet<Permission>> | null = null;

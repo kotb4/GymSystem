@@ -4,6 +4,12 @@ import type { Db, Row, SqlValue } from "@/db/engine";
 import { nowStamp, todayKey } from "@/core/dates";
 import { recordAudit } from "./audit.service";
 import { randomUUID } from "node:crypto";
+import {
+  assertDepartmentAccess,
+  departmentMemberCondition,
+  departmentScopeCondition,
+  memberDepartmentById,
+} from "./department";
 
 export interface PTPackageInput {
   name: string;
@@ -152,11 +158,12 @@ export function createPrivateTraining(
 ): PrivateTrainingRow {
   requirePermission(actor, "private_training.manage");
 
-  const member = db.first<{ id: string; full_name: string }>(
-    "SELECT id, full_name FROM members WHERE id = ? AND deleted_at IS NULL",
+  const member = db.first<{ id: string; full_name: string; department: string | null }>(
+    "SELECT id, full_name, department FROM members WHERE id = ? AND deleted_at IS NULL",
     [input.memberId],
   );
   if (!member) throw errNotFound("errors.memberNotFound");
+  assertDepartmentAccess(actor, member.department);
 
   const trainer = db.first<{ id: string; full_name: string }>(
     "SELECT id, full_name FROM trainers WHERE id = ?",
@@ -259,14 +266,16 @@ export function recordPTSession(
 
   const pt = db.first<{
     id: string;
+    member_id: string;
     trainer_id: string;
     total_sessions: number;
     completed_sessions: number;
     status: string;
-  }>("SELECT id, trainer_id, total_sessions, completed_sessions, status FROM private_trainings WHERE id = ?", [
+  }>("SELECT id, member_id, trainer_id, total_sessions, completed_sessions, status FROM private_trainings WHERE id = ?", [
     input.privateTrainingId,
   ]);
   if (!pt) throw errNotFound("errors.ptNotFound");
+  assertDepartmentAccess(actor, memberDepartmentById(db, pt.member_id));
 
   if (pt.status !== "active") {
     throw errValidation("errors.pt.notActive");
@@ -352,6 +361,7 @@ export function getPrivateTrainingById(
     [id],
   );
   if (!row) return null;
+  assertDepartmentAccess(actor, memberDepartmentById(db, row.member_id));
 
   row.sessions = db.all<PTSessionRow>(
     `SELECT s.*, t.full_name AS trainer_name
@@ -383,6 +393,11 @@ export function listPrivateTrainings(
 
   const conditions: string[] = ["1=1"];
   const params: SqlValue[] = [];
+  const scope = departmentScopeCondition(actor, "m");
+  if (scope.sql) {
+    conditions.push(scope.sql.replace(/^ AND /, ""));
+    params.push(...scope.params);
+  }
 
   if (filter?.memberId) {
     conditions.push("pt.member_id = ?");
@@ -446,6 +461,7 @@ export function getPTSummary(
   totalCompletedSessions: number;
 } {
   requirePermission(actor, "private_training.view");
+  const scope = departmentMemberCondition(actor, "pt.member_id");
 
   const row = db.first<{
     active_count: number;
@@ -457,7 +473,8 @@ export function getPTSummary(
             COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed_count,
             COALESCE(SUM(paid_amount_minor), 0) AS total_rev,
             COALESCE(SUM(completed_sessions), 0) AS completed_sessions
-     FROM private_trainings`,
+     FROM private_trainings pt WHERE 1=1${scope.sql}`,
+    scope.params,
   );
 
   return {

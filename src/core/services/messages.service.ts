@@ -4,7 +4,12 @@ import { requirePermission, requireAnyPermission, type ServiceActor } from "@/co
 import type { Db, Row } from "@/db/engine";
 import { recordAudit } from "./audit.service";
 import { getMemberRowById, type MemberRow } from "./members.service";
-import { assertDepartmentAccess, departmentScopeCondition } from "./department";
+import {
+  assertDepartmentAccess,
+  departmentMemberCondition,
+  departmentScopeCondition,
+  memberDepartmentById,
+} from "./department";
 import {
   getMessagesAbsentDays,
   getMessagesAbsentTemplate,
@@ -622,6 +627,9 @@ export function listMessageHistory(
 ): PublicMessageRow[] {
   requirePermission(actor, "messages.send");
   const limit = Math.min(200, Math.max(1, input.limit ?? 50));
+  const scopeCampaign = departmentMemberCondition(actor, "member_messages.member_id");
+  const scopeCard = departmentMemberCondition(actor, "cd.member_id");
+  const scopeDirect = departmentMemberCondition(actor, "dm.member_id");
 
   const sql = `
     SELECT
@@ -639,6 +647,7 @@ export function listMessageHistory(
       created_at,
       'campaign' AS message_type
     FROM member_messages
+    WHERE 1=1${scopeCampaign.sql}
 
     UNION ALL
 
@@ -657,6 +666,7 @@ export function listMessageHistory(
       cd.created_at,
       'card' AS message_type
     FROM card_deliveries cd
+    WHERE 1=1${scopeCard.sql}
 
     UNION ALL
 
@@ -676,15 +686,24 @@ export function listMessageHistory(
       (CASE WHEN dm.sender_type = 'member' THEN 'direct' WHEN dm.message_type = 'bot' THEN 'bot' ELSE 'direct' END) AS message_type
     FROM member_direct_messages dm
     LEFT JOIN members m ON m.id = dm.member_id
+    WHERE 1=1${scopeDirect.sql}
 
     ORDER BY created_at DESC LIMIT ?
   `;
 
   try {
-    return db.all<PublicMessageRow>(sql, [limit]);
+    return db.all<PublicMessageRow>(sql, [
+      ...scopeCampaign.params,
+      ...scopeCard.params,
+      ...scopeDirect.params,
+      limit,
+    ]);
   } catch {
     // Graceful fallback to legacy table if columns/tables differ
-    return db.all<PublicMessageRow>(`${MESSAGE_SELECT} ORDER BY created_at DESC LIMIT ?`, [limit]);
+    return db.all<PublicMessageRow>(
+      `${MESSAGE_SELECT} WHERE 1=1${scopeCampaign.sql} ORDER BY created_at DESC LIMIT ?`,
+      [...scopeCampaign.params, limit],
+    );
   }
 }
 
@@ -705,6 +724,7 @@ export async function retryMessage(
       [input.id],
     );
     if (!delivery) throw errNotFound("errors.notFound");
+    assertDepartmentAccess(actor, memberDepartmentById(db, delivery.member_id));
     db.run("UPDATE card_deliveries SET status = 'pending', error = NULL WHERE id = ?", [delivery.id]);
     const summary = await sendPendingCardDeliveries(db, actor, 1);
     if (summary.failed > 0) {
@@ -725,6 +745,7 @@ export async function retryMessage(
   if (msg) {
     const member = getMemberRowById(db, msg.member_id);
     if (!member || member.deleted_at) throw errNotFound("errors.memberNotFound");
+    assertDepartmentAccess(actor, member.department);
     const { send } = resolveTransport(db);
     if (!send) return { ok: false, error: "محرك الواتساب غير متصل" };
     const targetPhone = member.phone || msg.phone;
@@ -748,6 +769,7 @@ export async function retryMessage(
   );
   if (directMsg) {
     const member = getMemberRowById(db, directMsg.member_id);
+    if (member) assertDepartmentAccess(actor, member.department);
     if (!member || !member.phone) return { ok: false, error: "لا يوجد رقم هاتف مسجل للعضو" };
     const { send } = resolveTransport(db);
     if (!send) return { ok: false, error: "محرك الواتساب غير متصل" };

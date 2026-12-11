@@ -5,6 +5,11 @@ import { nowStamp } from "@/core/dates";
 import { recordAudit } from "./audit.service";
 import { randomUUID } from "node:crypto";
 import { resolveWhatsappTransport } from "./whatsapp-transport";
+import {
+  assertDepartmentAccess,
+  departmentScopeCondition,
+  memberDepartmentById,
+} from "./department";
 
 export interface MemberConversationItem {
   member_id: string;
@@ -50,6 +55,9 @@ export function listMemberConversations(
     WHERE m.deleted_at IS NULL
   `;
   const params: SqlValue[] = [];
+  const scope = departmentScopeCondition(actor, "m");
+  sql += scope.sql;
+  params.push(...scope.params);
 
   if (search && search.trim()) {
     sql += " AND (m.full_name LIKE ? OR m.phone LIKE ? OR m.member_code LIKE ?)";
@@ -74,6 +82,7 @@ export function getMemberMessages(
   memberId: string
 ): MemberMessageRow[] {
   requirePermission(actor, "messages.view");
+  assertDepartmentAccess(actor, memberDepartmentById(db, memberId));
 
   return db.all<MemberMessageRow>(
     `SELECT mm.*,
@@ -102,11 +111,12 @@ export async function sendMemberMessage(
     throw errValidation("errors.messages.messageRequired");
   }
 
-  const member = db.first<{ id: string; full_name: string; phone: string }>(
-    "SELECT id, full_name, phone FROM members WHERE id = ? AND deleted_at IS NULL",
+  const member = db.first<{ id: string; full_name: string; phone: string; department: string | null }>(
+    "SELECT id, full_name, phone, department FROM members WHERE id = ? AND deleted_at IS NULL",
     [input.memberId]
   );
   if (!member) throw errNotFound("errors.members.notFound");
+  assertDepartmentAccess(actor, member.department);
 
   const id = randomUUID();
   const stamp = nowStamp();

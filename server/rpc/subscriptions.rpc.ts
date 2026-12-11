@@ -1,5 +1,7 @@
 import * as subscriptionsService from "../../src/core/services/subscriptions.service";
-import { a, p, defineService, type Fn } from "./helpers";
+import { requirePermission, type ServiceActor } from "../../src/core/permissions";
+import type { Db } from "../../src/db/engine";
+import { a, defineService, type Fn } from "./helpers";
 
 export const subscriptions = defineService({
   createSubscription: a(subscriptionsService.createSubscription as Fn),
@@ -9,7 +11,11 @@ export const subscriptions = defineService({
   listMemberSubscriptions: a(subscriptionsService.listMemberSubscriptions as Fn),
   listSubscriptions: a(subscriptionsService.listSubscriptions as Fn),
   listExpiringSubscriptions: a(subscriptionsService.listExpiringSubscriptions as Fn),
-  countActiveSubscriptions: p(subscriptionsService.countActiveSubscriptions as Fn),
+  // Was p() (no login): leaked the active-subscription count.
+  countActiveSubscriptions: a(((db: Db, actor: ServiceActor) => {
+    requirePermission(actor, "subscriptions.view");
+    return subscriptionsService.countActiveSubscriptions(db);
+  }) as Fn),
   listSubscriptionFreezes: a(subscriptionsService.listSubscriptionFreezes as Fn),
   freezeSubscription: a(subscriptionsService.freezeSubscription as Fn),
   unfreezeSubscription: a(subscriptionsService.unfreezeSubscription as Fn),

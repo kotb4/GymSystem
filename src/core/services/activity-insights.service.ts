@@ -115,7 +115,7 @@ export function getRetentionInsights(
   if (!bypass) {
     // Scope by the visiting member's department.
     const scope = departmentScopeCondition(actor);
-    visitorFilter += ` AND ${scope.sql.replace(/m\./g, "m2.")}`;
+    visitorFilter += scope.sql.replace(/m\./g, "m2.");
     visitorParams.push(...scope.params);
   }
 

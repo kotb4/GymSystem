@@ -2,6 +2,7 @@ import { addDaysKey } from "@/core/dates";
 import { errValidation } from "@/core/errors";
 import { requirePermission, type ServiceActor } from "@/core/permissions";
 import type { Db } from "@/db/engine";
+import { departmentMemberCondition } from "./department";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -39,21 +40,23 @@ export function getAttendanceAnalytics(
   const branchClause = targetBranch ? " AND COALESCE(branch_id, 'main') = ?" : "";
   const aBranchClause = targetBranch ? " AND COALESCE(a.branch_id, 'main') = ?" : "";
   const branchParams = targetBranch ? [targetBranch] : [];
+  const dept = departmentMemberCondition(actor, "member_id");
+  const aDept = departmentMemberCondition(actor, "a.member_id");
 
   const visits = db.count(
-    `SELECT COUNT(*) FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}`,
-    [fromKey, toKey, ...branchParams],
+    `SELECT COUNT(*) FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}${dept.sql}`,
+    [fromKey, toKey, ...branchParams, ...dept.params],
   );
   const uniqueMembers = db.count(
-    `SELECT COUNT(DISTINCT member_id) FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}`,
-    [fromKey, toKey, ...branchParams],
+    `SELECT COUNT(DISTINCT member_id) FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}${dept.sql}`,
+    [fromKey, toKey, ...branchParams, ...dept.params],
   );
 
   const dayRows = db.all<{ day: string; total: number }>(
     `SELECT substr(checkin_at, 1, 10) AS day, COUNT(*) AS total
-FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}
+FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}${dept.sql}
 GROUP BY day ORDER BY day`,
-    [fromKey, toKey, ...branchParams],
+    [fromKey, toKey, ...branchParams, ...dept.params],
   );
   const byDay = new Map(dayRows.map((r) => [r.day, Number(r.total)]));
   const daily: Array<{ date: string; count: number }> = [];
@@ -65,9 +68,9 @@ GROUP BY day ORDER BY day`,
 
   const hourRows = db.all<{ hour: number; total: number }>(
     `SELECT CAST(substr(checkin_at, 12, 2) AS INTEGER) AS hour, COUNT(*) AS total
-FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}
+FROM attendance WHERE deleted_at IS NULL AND substr(checkin_at, 1, 10) >= ? AND substr(checkin_at, 1, 10) <= ?${branchClause}${dept.sql}
 GROUP BY hour ORDER BY hour`,
-    [fromKey, toKey, ...branchParams],
+    [fromKey, toKey, ...branchParams, ...dept.params],
   );
   const peakHours = hourRows.map((row) => ({ hour: Number(row.hour), count: Number(row.total) }));
 
@@ -78,7 +81,7 @@ GROUP BY hour ORDER BY hour`,
   COUNT(*) AS visits,
   MAX(a.checkin_at) AS last_visit
 FROM attendance a JOIN members m ON m.id = a.member_id
-WHERE substr(a.checkin_at, 1, 10) >= ? AND substr(a.checkin_at, 1, 10) <= ? AND m.status != 'archived'${aBranchClause}
+WHERE substr(a.checkin_at, 1, 10) >= ? AND substr(a.checkin_at, 1, 10) <= ? AND m.status != 'archived'${aBranchClause}${aDept.sql}
 GROUP BY a.member_id`;
   const allMemberRows = db.all<{
     member_id: string;
@@ -86,7 +89,7 @@ GROUP BY a.member_id`;
     full_name: string;
     visits: number;
     last_visit: string;
-  }>(memberSql, [fromKey, toKey, ...branchParams]);
+  }>(memberSql, [fromKey, toKey, ...branchParams, ...aDept.params]);
   const mapped: MemberVisitRow[] = allMemberRows.map((row) => ({
     memberId: row.member_id,
     memberCode: row.member_code,
@@ -134,6 +137,7 @@ export function getPeakHoursHeatmap(
   const targetBranch = branchId && branchId !== "all" ? branchId : undefined;
   const branchClause = targetBranch ? " AND COALESCE(branch_id, 'main') = ?" : "";
   const branchParams = targetBranch ? [targetBranch] : [];
+  const dept = departmentMemberCondition(actor, "member_id");
 
   const rows = db.all<{ dow: number; hour: number; total: number }>(
     `SELECT 
@@ -143,9 +147,9 @@ export function getPeakHoursHeatmap(
      FROM attendance
      WHERE deleted_at IS NULL
        AND substr(checkin_at, 1, 10) >= ?
-       AND substr(checkin_at, 1, 10) <= ?${branchClause}
+       AND substr(checkin_at, 1, 10) <= ?${branchClause}${dept.sql}
      GROUP BY dow, hour`,
-    [fromKey, toKey, ...branchParams],
+    [fromKey, toKey, ...branchParams, ...dept.params],
   );
 
   const cellMap = new Map<string, number>();

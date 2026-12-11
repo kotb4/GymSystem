@@ -473,11 +473,37 @@ interface SettingRow extends Row {
   value: string;
 }
 
+/**
+ * Setting keys whose values are secrets. They are masked for everyone except
+ * the owner/developer in readAllSettings (same treatment sync.getConfig gives
+ * the branch sync secret), so a manager with settings.view cannot read the
+ * member-portal signing secret, the tunnel token, or the manager-override PIN.
+ * `manager_override_pin` is defined in manager-override.service.ts; the literal
+ * is repeated here to avoid a circular import.
+ */
+export const SECRET_SETTING_KEYS: ReadonlySet<string> = new Set([
+  SETTING_KEYS.memberPortalSecret,
+  SETTING_KEYS.tunnelToken,
+  "manager_override_pin",
+]);
+
+export const SECRET_SETTING_MASK = "********";
+
+function canReadSettingSecrets(actor: ServiceActor): boolean {
+  return actor.roleId === "owner" || actor.isDeveloper === true;
+}
+
 export function readAllSettings(db: Db, actor: ServiceActor): Record<string, string> {
   requirePermission(actor, "settings.view");
   const rows = db.all<SettingRow>("SELECT key, value FROM settings");
+  const revealSecrets = canReadSettingSecrets(actor);
   const result: Record<string, string> = {};
-  for (const row of rows) result[row.key] = row.value;
+  for (const row of rows) {
+    result[row.key] =
+      !revealSecrets && row.value !== "" && SECRET_SETTING_KEYS.has(row.key)
+        ? SECRET_SETTING_MASK
+        : row.value;
+  }
   return result;
 }
 
@@ -508,11 +534,16 @@ export async function updateSetting(
   const spec = SPECS[key];
   if (!spec) throw errValidation("errors.settingKeyInvalid", { key });
   const trimmed = value.trim();
+  // A masked secret round-tripped from readAllSettings means "unchanged":
+  // never overwrite the stored secret with the mask itself.
+  if (SECRET_SETTING_KEYS.has(key) && trimmed === SECRET_SETTING_MASK) return;
   if (trimmed === "" && !spec.allowEmpty) throw errValidation("errors.settingValueRequired");
   const normalized = spec.validate(trimmed);
   await db.transaction(async () => {
     writeSettingInternal(db, key, normalized);
-    recordAudit(db, actor, "SETTINGS_UPDATED", "setting", key, { value: normalized });
+    recordAudit(db, actor, "SETTINGS_UPDATED", "setting", key, {
+      value: SECRET_SETTING_KEYS.has(key) && normalized !== "" ? SECRET_SETTING_MASK : normalized,
+    });
   });
 }
 

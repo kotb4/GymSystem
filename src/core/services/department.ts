@@ -57,6 +57,29 @@ export function departmentScopeCondition(
   return { sql: "", params: [] };
 }
 
+/**
+ * WHERE-fragment for rows that reference a member by id (payments, cards,
+ * messages, PT, report streams…) without joining members. A NULL member id
+ * is section-less ('general') and stays visible, matching
+ * departmentScopeCondition; a member from the other section is excluded.
+ */
+export function departmentMemberCondition(
+  actor: ServiceActor,
+  memberIdExpr: string,
+): { sql: string; params: string[] } {
+  if (mayBypassDepartment(actor)) return { sql: "", params: [] };
+  const dept = effectiveDepartment(actor);
+  if (dept === "men" || dept === "women") {
+    return {
+      sql:
+        ` AND (${memberIdExpr} IS NULL OR EXISTS (SELECT 1 FROM members dept_m` +
+        ` WHERE dept_m.id = ${memberIdExpr} AND dept_m.department IN (?, 'general')))`,
+      params: [dept],
+    };
+  }
+  return { sql: "", params: [] };
+}
+
 /** Resolves a member's department by id, treating unknown ids as 'general'. */
 export function memberDepartmentById(db: import("@/db/engine").Db, memberId: string): string {
   return (

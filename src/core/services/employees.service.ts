@@ -329,13 +329,23 @@ export async function recordSalary(db: Db, actor: ServiceActor, input: SalaryRec
   assertNonNegativeInteger(manualDeduction, "errors.finance.invalidAmount");
   const openAdvancesMinor = Number(
     db.scalar(
-      "SELECT COALESCE(SUM(amount_minor - repaid_minor), 0) FROM employee_advances WHERE employee_id = ? AND deduction_month = ? AND status = 'open'",
+      "SELECT COALESCE(SUM(amount_minor - repaid_minor), 0) FROM employee_advances WHERE employee_id = ? AND deduction_month <= ? AND status = 'open'",
       [input.employeeId, period],
     ) ?? 0,
   );
-  const deduction = manualDeduction + openAdvancesMinor;
+  // Cap applied deductions at what was due (net floors at zero) instead of
+  // rejecting the salary outright; the excess is documented in the notes and
+  // any advance remainder stays open to carry into the next month.
+  const totalDeduction = manualDeduction + openAdvancesMinor;
+  const deduction = Math.min(totalDeduction, baseMinor + bonus);
+  const excessDeductionMinor = totalDeduction - deduction;
   const net = baseMinor + bonus - deduction;
-  if (net < 0) throw errValidation("errors.finance.invalidAmount");
+  const notes =
+    excessDeductionMinor > 0
+      ? [input.notes?.trim(), `خصم زائد عن مستحق الشهر: ${excessDeductionMinor} قرش (صافي صفر، والزائد موثق للمراجعة/الترحيل)`]
+          .filter(Boolean)
+          .join("; ")
+      : input.notes?.trim() || null;
 
   const dup = db.first("SELECT id FROM salaries WHERE employee_id = ? AND period_month = ?", [
     input.employeeId,
@@ -356,7 +366,7 @@ export async function recordSalary(db: Db, actor: ServiceActor, input: SalaryRec
         deduction,
         net,
         input.methodCode ?? "cash",
-        input.notes?.trim() || null,
+        notes,
         actor.userId,
         stamp(),
         stamp(),
@@ -366,6 +376,7 @@ export async function recordSalary(db: Db, actor: ServiceActor, input: SalaryRec
       employee: str(emp.full_name),
       period,
       netMinor: net,
+      excessDeductionMinor,
     });
   });
 
@@ -400,11 +411,28 @@ export async function paySalary(
       [ts, ts, salaryId],
     );
 
-    // Settle any open advances for this employee and period
-    db.run(
-      "UPDATE employee_advances SET status = 'settled', repaid_minor = amount_minor, settled_at = ?, updated_at = ? WHERE employee_id = ? AND deduction_month = ? AND status = 'open'",
-      [ts, ts, str(row.employee_id), str(row.period_month)],
+    // Repay open advances (this period or carried over from earlier) only up
+    // to the deduction actually applied to this salary. If deductions
+    // exceeded what was due, the unrepaid remainder stays open and carries
+    // into the next month instead of being silently settled in full.
+    let advanceBudgetMinor = num(row.deduction_minor);
+    const openAdvances = db.all<Row>(
+      "SELECT id, amount_minor, repaid_minor FROM employee_advances WHERE employee_id = ? AND deduction_month <= ? AND status = 'open' ORDER BY deduction_month ASC, created_at ASC",
+      [str(row.employee_id), str(row.period_month)],
     );
+    for (const adv of openAdvances) {
+      if (advanceBudgetMinor <= 0) break;
+      const remainingMinor = num(adv.amount_minor) - num(adv.repaid_minor);
+      const repayMinor = Math.min(remainingMinor, advanceBudgetMinor);
+      if (repayMinor <= 0) continue;
+      advanceBudgetMinor -= repayMinor;
+      const newRepaidMinor = num(adv.repaid_minor) + repayMinor;
+      const settled = newRepaidMinor >= num(adv.amount_minor);
+      db.run(
+        "UPDATE employee_advances SET status = ?, repaid_minor = ?, settled_at = ?, updated_at = ? WHERE id = ?",
+        [settled ? "settled" : "open", newRepaidMinor, settled ? ts : null, ts, str(adv.id)],
+      );
+    }
 
     // unified treasury entry: expense row when the salaries category exists
     let expenseCategoryId = catId;
@@ -413,7 +441,9 @@ export async function paySalary(
         db.scalar("SELECT id FROM expense_categories WHERE name_ar = 'مرتبات'") ?? "",
       );
     }
-    if (expenseCategoryId) {
+    // A net-zero salary (deductions covered everything due) moves no cash:
+    // skip the expense/ledger rows, whose amount CHECKs require > 0.
+    if (expenseCategoryId && num(row.net_amount_minor) > 0) {
       db.run(
         "INSERT INTO expenses (id, category_id, amount_minor, method_code, description, expense_date, status, created_by, updated_by, created_at, updated_at)\nVALUES (?, ?, ?, ?, ?, ?, 'active', ?, NULL, ?, ?)",
         [

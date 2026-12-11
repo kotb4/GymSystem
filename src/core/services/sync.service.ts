@@ -143,10 +143,13 @@ export function getBranchConfig(db: Db, actor?: ServiceActor): BranchConfig {
   let row = db.first<BranchConfigRow>("SELECT * FROM branch_info LIMIT 1");
   if (!row) {
     const now = nowStamp();
+    // Always a fresh random secret (same shape the v36 migration generates);
+    // never a hardcoded/default value an attacker could know.
+    const secret = `gym-sec-${crypto.randomBytes(16).toString("hex")}`;
     db.run(
       "INSERT INTO branch_info (branch_id, branch_name, branch_role, branch_prefix, sync_secret, auto_sync_enabled, sync_interval_seconds, updated_at) " +
-        "VALUES ('main', 'الفرع الرئيسي', 'primary', 'B1', 'gym-sec-default', 1, 60, ?)",
-      [now],
+        "VALUES ('main', 'الفرع الرئيسي', 'primary', 'B1', ?, 1, 60, ?)",
+      [secret, now],
     );
     row = db.first<BranchConfigRow>("SELECT * FROM branch_info LIMIT 1")!;
   }

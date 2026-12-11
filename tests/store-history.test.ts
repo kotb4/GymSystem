@@ -244,7 +244,7 @@ describe("store history integrity (TASK-041)", () => {
     expect(
       db.count(
         "SELECT COUNT(*) FROM financial_ledger WHERE ref_table = 'payments' AND ref_id = ? AND entry_type = 'reversal_payment' AND direction = -1 AND amount_minor = 40000",
-        [payment.id],
+        [`void:${payment.id}`],
       ),
     ).toBe(1);
   });

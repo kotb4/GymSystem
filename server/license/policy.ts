@@ -51,11 +51,13 @@ export function needsActivation(state: LicenseState): boolean {
 
 /**
  * True when the license is in a hard lockdown state — the RPC gate keys off
- * this (expired = total lock, tampered/invalid = read-only).
+ * this (unlicensed/expired = total lock, tampered/invalid = read-only).
+ * Unlicensed must lock the backend too, not just the UI: otherwise a fresh
+ * install is fully writable through the API before any activation.
  */
 export function isHardLocked(state: LicenseState): boolean {
   const name = evaluate(state).name;
-  return name === "expired" || name === "tampered" || name === "invalid";
+  return name === "unlicensed" || name === "expired" || name === "tampered" || name === "invalid";
 }
 
 function expiryState(state: LicenseState): "active" | "expired" {

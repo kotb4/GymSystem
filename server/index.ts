@@ -55,6 +55,7 @@ import {
   resolveSessionUser,
   destroySession,
   pruneExpiredSessions,
+  hashSessionToken,
 } from "./sessions";
 import { invokeRpc, REGISTRY } from "./rpc";
 import { licenseStateName, refreshLicenseClock, canWrite } from "./license/session";
@@ -436,6 +437,7 @@ function currentActor(ctx: Ctx): ServiceActor | null {
     roleId: row.role_id as ServiceActor["roleId"],
     department: (row.department ?? "general") as ServiceActor["department"],
     isDeveloper: Number(row.is_developer ?? 0) === 1,
+    sessionTokenHash: hashSessionToken(token),
   };
 }
 

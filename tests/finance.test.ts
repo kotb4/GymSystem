@@ -1308,7 +1308,7 @@ describe("reports and dashboard", () => {
     await setSubscriptionStatus(db, owner, sub.id, "cancelled");
 
     const reversalsAfterCancel = listLedgerEntries(db, owner, {}).items.filter(
-      (e) => e.entryType === "reversal_payment" && e.refId === payment.id,
+      (e) => e.entryType === "reversal_payment" && e.refId === `cancel:${payment.id}`,
     );
     expect(reversalsAfterCancel).toHaveLength(1);
 
@@ -1316,7 +1316,7 @@ describe("reports and dashboard", () => {
     expect(voided.status).toBe("voided");
 
     const reversals = listLedgerEntries(db, owner, {}).items.filter(
-      (e) => e.entryType === "reversal_payment" && e.refId === payment.id,
+      (e) => e.entryType === "reversal_payment" && e.refId === `void:${payment.id}`,
     );
     expect(reversals).toHaveLength(1);
     expect(getPeriodReport(db, owner, todayKey(), todayKey()).revenueMinor).toBe(0);
@@ -1335,7 +1335,7 @@ describe("reports and dashboard", () => {
     await voidPayment(db, owner, payment.id, "خطأ في التسجيل");
     expect(
       listLedgerEntries(db, owner, {}).items.filter(
-        (e) => e.entryType === "reversal_payment" && e.refId === payment.id,
+        (e) => e.entryType === "reversal_payment" && e.refId === `void:${payment.id}`,
       ),
     ).toHaveLength(1);
 
@@ -1344,7 +1344,7 @@ describe("reports and dashboard", () => {
 
     expect(
       listLedgerEntries(db, owner, {}).items.filter(
-        (e) => e.entryType === "reversal_payment" && e.refId === payment.id,
+        (e) => e.entryType === "reversal_payment" && e.refId === `void:${payment.id}`,
       ),
     ).toHaveLength(1);
   });

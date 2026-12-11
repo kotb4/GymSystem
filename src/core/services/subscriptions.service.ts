@@ -19,7 +19,7 @@ import {
 import { getPlanRow } from "./plans.service";
 import { getPackageRow, type PackageRow } from "./packages.service";
 import { applyEarnRule } from "./loyalty.service";
-import { insertLedgerEntry } from "./payments.service";
+import { syncPaymentReversalEntry } from "./payments.service";
 import { getLocalBranchId } from "@/core/branch";
 
 export type SubscriptionRowStatus = "active" | "suspended" | "cancelled";
@@ -405,29 +405,14 @@ export async function setSubscriptionStatus(
       [status, nowStamp(), subscriptionId],
     );
     if (status === "cancelled") {
-      const payments = db.all<{ id: string; method_code: string; paid_amount_minor: number; paid_at: string; member_id: string }>(
-        "SELECT id, method_code, paid_amount_minor, paid_at, member_id FROM payments WHERE subscription_id = ? AND status IN ('partial', 'paid')",
+      // Every payment, whatever its status: sync writes the distinct
+      // cancel reversal for paid − refunded only (nothing after a full
+      // refund) and leaves a voided payment's own void reversal intact.
+      const payments = db.all<{ id: string }>(
+        "SELECT id FROM payments WHERE subscription_id = ?",
         [subscriptionId],
       );
-      for (const pay of payments) {
-        const alreadyReversed =
-          db.count(
-            "SELECT COUNT(*) FROM financial_ledger WHERE ref_table = 'payments' AND ref_id = ? AND entry_type = 'reversal_payment'",
-            [pay.id],
-          ) > 0;
-        if (alreadyReversed) continue;
-        insertLedgerEntry(db, {
-          entryType: "reversal_payment",
-          refTable: "payments",
-          refId: pay.id,
-          memberId: pay.member_id,
-          methodCode: pay.method_code,
-          direction: -1,
-          amountMinor: pay.paid_amount_minor,
-          occurredAt: nowStamp(),
-          actor,
-        });
-      }
+      for (const pay of payments) syncPaymentReversalEntry(db, actor, pay.id);
     }
     recordAudit(
       db,
@@ -460,15 +445,11 @@ export async function undoCancelSubscription(
       [nowStamp(), subscriptionId],
     );
     const payments = db.all<{ id: string }>(
-      "SELECT id FROM payments WHERE subscription_id = ? AND status IN ('partial', 'paid')",
+      "SELECT id FROM payments WHERE subscription_id = ?",
       [subscriptionId],
     );
-    for (const pay of payments) {
-      db.run(
-        "DELETE FROM financial_ledger WHERE ref_table = 'payments' AND ref_id = ? AND entry_type = 'reversal_payment'",
-        [pay.id],
-      );
-    }
+    // Removes each cancel reversal; a voided payment keeps its void reversal.
+    for (const pay of payments) syncPaymentReversalEntry(db, actor, pay.id);
     recordAudit(db, actor, "SUBSCRIPTION_UNCANCELLED", "subscription", subscriptionId, {});
   });
 
@@ -782,6 +763,9 @@ export async function freezeSubscription(
   // Validate input dates
   const startDate = (input.startDate?.trim() || today);
   if (!isValidDateKey(startDate)) throw errValidation("errors.freezeStartDateInvalid");
+  // No backdated freezes: days already lived through cannot be converted
+  // into free extension days on unfreeze.
+  if (startDate < today) throw errValidation("errors.freezeStartDateInvalid");
   if (startDate < row.start_date) throw errValidation("errors.freezeStartDateInvalid");
   if (startDate > row.end_date) throw errValidation("errors.freezeStartDateInvalid");
 
@@ -804,6 +788,38 @@ export async function freezeSubscription(
   );
   if (overlapFreeze) {
     throw errValidation("errors.freezeOverlap");
+  }
+
+  // Package freeze limits snapshotted on the subscription at creation
+  // (package_allowed_freezes / package_freeze_allowance_days). A limit of 0
+  // means the plan/package defines no limit, so it is not enforced.
+  const allowedFreezes = Number(row.package_allowed_freezes ?? 0);
+  const freezeAllowanceDays = Number(row.package_freeze_allowance_days ?? 0);
+  if (allowedFreezes > 0 || freezeAllowanceDays > 0) {
+    const priorFreezes = db.all<{
+      start_date: string;
+      duration_days: number;
+      actual_resume_date: string | null;
+    }>(
+      "SELECT start_date, duration_days, actual_resume_date FROM subscription_freezes WHERE subscription_id = ?",
+      [subscriptionId],
+    );
+    if (allowedFreezes > 0 && priorFreezes.length >= allowedFreezes) {
+      throw errValidation("errors.freezeMaxReached", { max: allowedFreezes });
+    }
+    if (freezeAllowanceDays > 0) {
+      // Days actually consumed by earlier freezes, mirroring the extension
+      // granted on unfreeze (elapsed days, capped at the planned duration);
+      // a still-open freeze reserves its full planned duration.
+      const usedDays = priorFreezes.reduce((sum, f) => {
+        const planned = Number(f.duration_days ?? 0);
+        if (!f.actual_resume_date) return sum + planned;
+        return sum + Math.max(0, Math.min(diffDaysKeys(f.start_date, f.actual_resume_date), planned));
+      }, 0);
+      if (usedDays + durationDays > freezeAllowanceDays) {
+        throw errValidation("errors.freezeAllowanceExhausted", { days: freezeAllowanceDays });
+      }
+    }
   }
 
   const freezeId = crypto.randomUUID();

@@ -1633,7 +1633,11 @@ function ReturnModal({ sale, onClose, onDone }: { sale: StoreSale; onClose: () =
   const activeSale = fullSale ?? sale;
   const returnable = (activeSale.items || []).filter((it) => it.qty - it.returnedQty > 0);
   const itemsTotal = returnable.reduce((s, it) => s + it.unitPriceMinor * Math.max(0, Math.min(Number(lines[it.id] || 0), it.qty - it.returnedQty)), 0);
-  const totalMinor = itemsTotal;
+  // Return value is the items' proportional share of the invoice total (net
+  // of the sale discount); on credit sales it reduces debt before cash.
+  const totalMinor = activeSale.itemsTotalMinor > 0
+    ? Math.round((itemsTotal * activeSale.totalMinor) / activeSale.itemsTotalMinor)
+    : 0;
 
   const submit = async () => {
     const chosen = returnable
@@ -1663,15 +1667,6 @@ function ReturnModal({ sale, onClose, onDone }: { sale: StoreSale; onClose: () =
     return (
       <Modal open onClose={onClose} title={`${t("store.makeReturn")} — ${sale.saleNo}`} widthClass="max-w-md">
         <p className="text-sm text-subtle py-8 text-center">{t("common.loading")}</p>
-      </Modal>
-    );
-  }
-
-  if (activeSale.isCredit && activeSale.debtStatus !== "settled") {
-    return (
-      <Modal open onClose={onClose} title={t("store.makeReturn")} widthClass="max-w-sm"
-        footer={<Button variant="secondary" onClick={onClose}>{t("common.close")}</Button>}>
-        <p className="text-sm text-subtle">{t("store.returnBlockedCredit")}</p>
       </Modal>
     );
   }

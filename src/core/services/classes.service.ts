@@ -646,6 +646,31 @@ export async function cancelBooking(db: Db, actor: ServiceActor, bookingId: stri
 }
 
 /**
+ * The subscription a class attendance may consume from: session-based, with
+ * sessions left, and inside its date window on the session date. Status
+ * alone is not enough — an expired subscription keeps status 'active'
+ * (expiry is derived from end_date) and a future one is already 'active';
+ * frozen ones are 'suspended' and already excluded.
+ */
+function findConsumableSubscription(
+  db: Db,
+  memberId: string,
+  classPlanId: string | null,
+  onDate: string,
+): Row | null {
+  return (
+    db.first<Row>(
+      `SELECT s.id FROM member_subscriptions s JOIN membership_plans p ON p.id = s.plan_id
+WHERE s.member_id = ? AND s.status = 'active' AND p.kind = 'sessions'
+AND s.start_date <= ? AND s.end_date >= ?
+AND s.sessions_total IS NOT NULL AND s.sessions_used < s.sessions_total
+ORDER BY CASE WHEN ? IS NOT NULL AND s.plan_id = ? THEN 0 ELSE 1 END, (s.sessions_total - s.sessions_used) ASC LIMIT 1`,
+      [memberId, onDate, onDate, classPlanId, classPlanId],
+    ) ?? null
+  );
+}
+
+/**
  * Mark attendance. When the class consumes sessions, exactly one session is
  * consumed transactionally the first time the booking is marked attended.
  */
@@ -668,14 +693,13 @@ export async function setBookingStatus(
       const session = getSessionRow(db, str(row.session_id));
       const cls = getClassRow(db, str(session.class_id));
       if (num(cls.consumes_session) === 1 && !consumedSubId) {
-        // find the member's active session-based subscription with remaining sessions (prioritize class's plan if set)
+        // find the member's in-window session-based subscription with remaining sessions (prioritize class's plan if set)
         const classPlanId = cls.plan_id ? str(cls.plan_id) : null;
-        const sub = db.first<Row>(
-          `SELECT s.id FROM member_subscriptions s JOIN membership_plans p ON p.id = s.plan_id
-WHERE s.member_id = ? AND s.status = 'active' AND p.kind = 'sessions'
-AND s.sessions_total IS NOT NULL AND s.sessions_used < s.sessions_total
-ORDER BY CASE WHEN ? IS NOT NULL AND s.plan_id = ? THEN 0 ELSE 1 END, (s.sessions_total - s.sessions_used) ASC LIMIT 1`,
-          [str(row.member_id), classPlanId, classPlanId],
+        const sub = findConsumableSubscription(
+          db,
+          str(row.member_id),
+          classPlanId,
+          str(session.session_date),
         );
         if (!sub) throw errValidation("errors.noSessionsForClass");
         consumeSession(db, str(sub.id)); // atomic guard inside
@@ -1180,21 +1204,22 @@ export async function saveSessionAttendanceRoster(
         attendedCount++;
         // If not already consumed and class consumes sessions, consume 1 session
         if (num(cls.consumes_session) === 1 && !consumedSubId) {
-          const sub = db.first<Row>(
-            `SELECT s.id FROM member_subscriptions s JOIN membership_plans p ON p.id = s.plan_id
-WHERE s.member_id = ? AND s.status = 'active' AND p.kind = 'sessions'
-AND s.sessions_total IS NOT NULL AND s.sessions_used < s.sessions_total
-ORDER BY CASE WHEN ? IS NOT NULL AND s.plan_id = ? THEN 0 ELSE 1 END, (s.sessions_total - s.sessions_used) ASC LIMIT 1`,
-            [str(row.member_id), classPlanId, classPlanId],
+          const sub = findConsumableSubscription(
+            db,
+            str(row.member_id),
+            classPlanId,
+            str(session.session_date),
           );
-          if (sub) {
-            consumeSession(db, str(sub.id));
-            consumedSubId = str(sub.id);
-            db.run("UPDATE class_bookings SET consumed_subscription_id = ? WHERE id = ?", [
-              consumedSubId,
-              item.bookingId,
-            ]);
-          }
+          // Same rule as setBookingStatus: no in-window subscription with
+          // sessions left means the attendance is rejected (rolling back
+          // the whole roster), not silently accepted for free.
+          if (!sub) throw errValidation("errors.noSessionsForClass");
+          consumeSession(db, str(sub.id));
+          consumedSubId = str(sub.id);
+          db.run("UPDATE class_bookings SET consumed_subscription_id = ? WHERE id = ?", [
+            consumedSubId,
+            item.bookingId,
+          ]);
         }
       } else if (str(row.status) === "attended" && consumedSubId) {
         db.run(
@@ -1593,7 +1618,10 @@ export async function recordDirectClassAttendance(
   const today = todayKey();
   let sub: Row | null = null;
   if (input.subscriptionId) {
-    sub = db.first<Row>("SELECT * FROM member_subscriptions WHERE id = ? AND member_id = ? AND status = 'active'", [input.subscriptionId, input.memberId]);
+    sub = db.first<Row>(
+      "SELECT * FROM member_subscriptions WHERE id = ? AND member_id = ? AND status = 'active' AND start_date <= ? AND end_date >= ?",
+      [input.subscriptionId, input.memberId, today, today],
+    );
     if (sub && !cls) {
       cls = db.first<Row>("SELECT id, name, plan_id, consumes_session FROM classes WHERE plan_id = ? LIMIT 1", [sub.plan_id]);
     }

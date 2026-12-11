@@ -931,23 +931,34 @@ export interface CreateReturnInput {
  * Line-item sales return. Restocks the returned quantity, marks `returned_qty`
  * on the original sale item (immutable over-return guard), and reverses the
  * already-recorded store revenue through a refund ledger entry keyed to the
- * return. Returns are only allowed on completed, non-credit sales so the cash /
- * ledger truth stays unambiguous.
+ * return. Duplicate lines for the same sale item are aggregated before the
+ * quantity guard, so a return can never exceed sold − already-returned. The
+ * return value is capped at the returned items' proportional share of the
+ * invoice total (i.e. net of the original sale discount), and cash paid out
+ * never exceeds what was actually paid on the invoice: on a credit sale the
+ * return first reduces the outstanding debt, and only the remainder — up to
+ * the amount actually repaid — leaves the drawer.
  */
 export async function returnStoreSale(db: Db, actor: ServiceActor, input: CreateReturnInput): Promise<StoreReturnRow> {
   requirePermission(actor, "store.return");
   const sale = db.first<Row>("SELECT * FROM store_sales WHERE id = ? AND status = 'completed'", [input.saleId]);
   if (!sale) throw errNotFound("errors.store.saleNotFound");
-  if (num(sale.is_credit) === 1) {
-    const debt = db.first<Row>("SELECT * FROM store_debts WHERE sale_id = ?", [input.saleId]);
-    if (!debt || str(debt.status) !== "settled") {
-      throw errValidation("errors.store.returnCreditNotAllowed");
-    }
-  }
+  const isCredit = num(sale.is_credit) === 1;
+  const debt = isCredit
+    ? db.first<Row>("SELECT * FROM store_debts WHERE sale_id = ?", [input.saleId])
+    : null;
+  if (isCredit && !debt) throw errValidation("errors.store.returnCreditNotAllowed");
   assertDepartmentAccess(actor, sale.member_id == null ? actor.department! : memberDepartmentById(db, String(sale.member_id)));
 
   const rawLines = input.lines ?? input.items ?? [];
-  const lines = rawLines.filter((l) => Number(l.qty) > 0);
+  const qtyBySaleItem = new Map<string, number>();
+  for (const l of rawLines) {
+    if (!(Number(l.qty) > 0)) continue;
+    const qty = Math.floor(Number(l.qty));
+    if (qty <= 0) throw errValidation("errors.store.qtyInvalid");
+    qtyBySaleItem.set(l.saleItemId, (qtyBySaleItem.get(l.saleItemId) ?? 0) + qty);
+  }
+  const lines = [...qtyBySaleItem.entries()].map(([saleItemId, qty]) => ({ saleItemId, qty }));
   if (lines.length === 0) throw errValidation("errors.store.emptyReturn");
 
   const ts = stamp();
@@ -978,9 +989,65 @@ export async function returnStoreSale(db: Db, actor: ServiceActor, input: Create
   });
 
   const itemsTotalMinor = linesPrepared.reduce((s, l) => s + l.lineTotalMinor, 0);
-  const discountMinor = Math.min(Math.max(0, Math.round(input.discountMinor ?? 0)), itemsTotalMinor);
-  const totalMinor = itemsTotalMinor - discountMinor;
-  if (totalMinor < 0) throw errValidation("errors.finance.invalidAmount");
+  if (input.discountMinor != null && !Number.isFinite(Number(input.discountMinor))) {
+    throw errValidation("errors.finance.invalidAmount");
+  }
+  const callerDiscountMinor = Math.min(
+    Math.max(0, Math.round(input.discountMinor ?? 0)),
+    itemsTotalMinor,
+  );
+
+  // Cap the return value at the returned items' proportional share of the
+  // invoice total, so the original sale discount is never refunded as cash.
+  // Cumulative rounding keeps a full return worth exactly the invoice total.
+  const saleItemsTotalMinor = num(sale.items_total_minor);
+  const saleTotalMinor = num(sale.total_minor);
+  const prevReturnedGrossMinor = num(
+    db.scalar(
+      `SELECT COALESCE(SUM(ri.line_total_minor), 0) FROM store_return_items ri
+       JOIN store_returns r ON r.id = ri.return_id WHERE r.sale_id = ?`,
+      [input.saleId],
+    ),
+  );
+  const proportionalValue = (cumulativeGrossMinor: number) =>
+    saleItemsTotalMinor > 0
+      ? Math.round((cumulativeGrossMinor * saleTotalMinor) / saleItemsTotalMinor)
+      : 0;
+  const valueCapMinor = Math.max(
+    0,
+    proportionalValue(prevReturnedGrossMinor + itemsTotalMinor) -
+      proportionalValue(prevReturnedGrossMinor),
+  );
+  let totalMinor = Math.min(itemsTotalMinor - callerDiscountMinor, valueCapMinor);
+
+  // Allocate the value: outstanding debt is reduced first; cash is paid only
+  // from what was actually paid on the invoice and not already refunded.
+  const prevCashRefundedMinor = num(
+    db.scalar(
+      `SELECT COALESCE(SUM(l.amount_minor), 0) FROM financial_ledger l
+       JOIN store_returns r ON r.id = l.ref_id
+       WHERE l.ref_table = 'store_returns' AND l.entry_type = 'refund' AND r.sale_id = ?`,
+      [input.saleId],
+    ),
+  );
+  let debtReductionMinor = 0;
+  let actualPaidMinor = saleTotalMinor;
+  if (isCredit && debt) {
+    const debtRemainingMinor = Math.max(0, num(debt.original_minor) - num(debt.paid_minor));
+    debtReductionMinor = Math.min(totalMinor, debtRemainingMinor);
+    actualPaidMinor = num(
+      db.scalar(
+        "SELECT COALESCE(SUM(amount_minor), 0) FROM store_debt_payments WHERE debt_id = ?",
+        [str(debt.id)],
+      ),
+    );
+  }
+  const cashRefundMinor = Math.min(
+    totalMinor - debtReductionMinor,
+    Math.max(0, actualPaidMinor - prevCashRefundedMinor),
+  );
+  totalMinor = debtReductionMinor + cashRefundMinor;
+  const discountMinor = itemsTotalMinor - totalMinor;
 
   const returnId = crypto.randomUUID();
 
@@ -1001,7 +1068,13 @@ export async function returnStoreSale(db: Db, actor: ServiceActor, input: Create
         "INSERT INTO store_return_items (id, return_id, sale_item_id, product_id, product_name_snapshot, product_sku_snapshot, qty, unit_price_minor, unit_cost_minor, line_total_minor)\nVALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [crypto.randomUUID(), returnId, l.saleItemId, l.productId, l.productName, l.productSku, l.qty, l.unitPriceMinor, l.unitCostMinor, l.lineTotalMinor],
       );
-      db.run("UPDATE store_sale_items SET returned_qty = returned_qty + ? WHERE id = ?", [l.qty, l.saleItemId]);
+      const marked = db.run(
+        "UPDATE store_sale_items SET returned_qty = returned_qty + ? WHERE id = ? AND returned_qty + ? <= qty",
+        [l.qty, l.saleItemId, l.qty],
+      );
+      if (Number(marked.changes) !== 1) {
+        throw errValidation("errors.store.returnExceedsQty", { product: l.productName, remaining: 0 });
+      }
       const newQty = guardAndApply(db, l.productId, l.qty);
       insertMovement(db, {
         productId: l.productId,
@@ -1013,9 +1086,20 @@ export async function returnStoreSale(db: Db, actor: ServiceActor, input: Create
       });
     }
 
-    // Reverse the store-sale revenue that is being returned (box = store so the
-    // treasury expected-cash computation accounts for the refund).
-    if (totalMinor > 0) {
+    if (debtReductionMinor > 0 && debt) {
+      const paidAfterMinor = num(debt.paid_minor) + debtReductionMinor;
+      db.run("UPDATE store_debts SET paid_minor = ?, status = ?, updated_at = ? WHERE id = ?", [
+        paidAfterMinor,
+        paidAfterMinor >= num(debt.original_minor) ? "settled" : "open",
+        ts,
+        str(debt.id),
+      ]);
+    }
+
+    // Only the cash part reverses recorded revenue in the drawer (box = store
+    // so the treasury expected-cash computation accounts for the refund); the
+    // debt-reduction part never entered the drawer.
+    if (cashRefundMinor > 0) {
       insertLedgerEntry(db, {
         entryType: "refund",
         refTable: "store_returns",
@@ -1023,7 +1107,7 @@ export async function returnStoreSale(db: Db, actor: ServiceActor, input: Create
         memberId: sale.member_id == null ? null : String(sale.member_id),
         methodCode: str(sale.method_code),
         direction: -1,
-        amountMinor: totalMinor,
+        amountMinor: cashRefundMinor,
         occurredAt: ts,
         actor,
         box: "store",
@@ -1034,6 +1118,8 @@ export async function returnStoreSale(db: Db, actor: ServiceActor, input: Create
       returnNo,
       saleNo: str(sale.sale_no),
       totalMinor,
+      cashRefundMinor,
+      debtReductionMinor,
       lines: linesPrepared.length,
     });
   });

@@ -167,6 +167,7 @@ export async function changeOwnPassword(
   actorRef: { userId: string; username: string },
   currentPassword: string,
   newPassword: string,
+  keepSessionTokenHash?: string,
 ): Promise<void> {
   const row = getUserRowByUsername(db, actorRef.username);
   if (!row) throw errUnauthorized();
@@ -181,6 +182,16 @@ export async function changeOwnPassword(
       nowStamp(),
       actorRef.userId,
     ]);
+    // A password change must evict every other session (stolen-token
+    // containment); only the caller's current session survives.
+    if (keepSessionTokenHash) {
+      db.run("DELETE FROM auth_sessions WHERE user_id = ? AND token_hash != ?", [
+        actorRef.userId,
+        keepSessionTokenHash,
+      ]);
+    } else {
+      db.run("DELETE FROM auth_sessions WHERE user_id = ?", [actorRef.userId]);
+    }
     recordAudit(db, actorRef, "AUTH_PASSWORD_CHANGED", "user", actorRef.userId);
   });
 }

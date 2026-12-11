@@ -53,8 +53,10 @@ export function setRolePermissions(
   // The owner role is absolute and immutable except by the owner.
   if (roleId === "owner") return;
   // A non-owner may edit only subordinate roles — never their own role, else a
-  // manager could grant themselves `users.manage` and escalate to owner.
-  if (actor.roleId !== "owner" && roleId === actor.roleId) throw errForbidden();
+  // manager could grant themselves `users.manage` and escalate to owner, and
+  // never a higher role (stripping/escalating above their rank).
+  const RANK: Record<RoleId, number> = { owner: 4, manager: 3, reception: 2, trainer: 1 };
+  if (actor.roleId !== "owner" && RANK[roleId] >= RANK[actor.roleId]) throw errForbidden();
   if (!ROLES.includes(roleId)) throw errValidation("errors.invalidRole");
 
   for (const perm of perms) {

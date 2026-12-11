@@ -83,6 +83,23 @@ export function toPublicUser(row: UserRow): PublicUser {
   };
 }
 
+const ROLE_RANK: Record<RoleId, number> = {
+  owner: 4,
+  manager: 3,
+  reception: 2,
+  trainer: 1,
+};
+
+/**
+ * users.manage alone must not let a lower account touch a higher one:
+ * a manager granted users.manage could otherwise reset the owner's
+ * password and take over the system. Equal/lower targets stay manageable;
+ * only the owner can modify the owner.
+ */
+function assertCanManageTarget(actor: ServiceActor, targetRoleId: RoleId): void {
+  if (ROLE_RANK[targetRoleId] > ROLE_RANK[actor.roleId]) throw errForbidden();
+}
+
 export function getUserRowById(db: Db, userId: string): UserRow | null {
   return db.first<UserRow>("SELECT * FROM users WHERE id = ?", [userId]);
 }
@@ -128,7 +145,8 @@ export function listUsers(db: Db, actor: ServiceActor): PublicUser[] {
 
 export async function createUser(db: Db, actor: ServiceActor, input: CreateUserInput): Promise<PublicUser> {
   requirePermission(actor, "users.manage");
-  if (input.roleId === "owner" && actor.roleId !== "owner") throw errForbidden();
+  // Cannot create an account above your own rank (known-password takeover).
+  assertCanManageTarget(actor, input.roleId);
   const fullName = input.fullName.trim();
   const email = input.email?.trim() || null;
   assertValidNewUser({ ...input, fullName, email });
@@ -181,6 +199,7 @@ export async function updateUser(
   if (Number(row.is_developer ?? 0) === 1 && !isDeveloperActor(actor)) {
     throw errForbidden();
   }
+  assertCanManageTarget(actor, row.role_id);
 
   const fullName = patch.fullName?.trim();
   if (fullName === "") throw errValidation("errors.fullNameRequired");
@@ -190,8 +209,9 @@ export async function updateUser(
   const roleId = patch.roleId ?? row.role_id;
   if (!ROLES.includes(roleId)) throw errValidation("errors.roleInvalid");
 
-  // Only the owner may grant or revoke the owner role (privilege-escalation guard).
-  if (roleId === "owner" && actor.roleId !== "owner") throw errForbidden();
+  // Nobody may grant a role above their own rank (privilege-escalation guard;
+  // covers granting owner and self-promotion alike).
+  assertCanManageTarget(actor, roleId);
 
   if (
     row.role_id === "owner" &&
@@ -245,6 +265,7 @@ export async function resetPassword(
   if (Number(row.is_developer ?? 0) === 1 && !isDeveloperActor(actor)) {
     throw errForbidden();
   }
+  assertCanManageTarget(actor, row.role_id);
   const weakness = assessPasswordStrength(newPassword);
   if (weakness) throw errValidation(weakness);
 
@@ -254,6 +275,8 @@ export async function resetPassword(
       "UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE id = ?",
       [hash, nowStamp(), userId],
     );
+    // Resetting a password evicts the target's existing sessions.
+    db.run("DELETE FROM auth_sessions WHERE user_id = ?", [userId]);
     recordAudit(db, actor, "USER_PASSWORD_RESET", "user", userId);
   });
 }
@@ -270,6 +293,7 @@ export async function setUserActive(
   if (Number(row.is_developer ?? 0) === 1) {
     throw errForbidden();
   }
+  assertCanManageTarget(actor, row.role_id);
   const alreadyActive = Number(row.is_active) === 1;
   if (alreadyActive === isActive) return toPublicUser(row);
 

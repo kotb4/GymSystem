@@ -5,7 +5,7 @@ import type { Db, Row } from "@/db/engine";
 import { renderQrPngBase64, sha256Hex } from "@/core/qr";
 import { recordAudit } from "./audit.service";
 import { getCardById } from "./cards.service";
-import { assertDepartmentAccess } from "./department";
+import { assertDepartmentAccess, departmentMemberCondition } from "./department";
 import { getMemberRowById } from "./members.service";
 import { getMemberPortalUrl } from "./member-portal.service";
 import {
@@ -184,10 +184,11 @@ export async function sendPendingCardDeliveries(
   requirePermission(actor, "cards.send");
   const { transport, provider } = resolveWhatsappTransport(db);
   const mock = provider === "mock";
+  const scope = departmentMemberCondition(actor, "member_id");
   const pending = db
     .all<CardDeliveryRow>(
-      `${DELIVERY_SELECT} WHERE status = 'pending' ORDER BY created_at ASC LIMIT ?`,
-      [Math.min(100, Math.max(1, limit))],
+      `${DELIVERY_SELECT} WHERE status = 'pending'${scope.sql} ORDER BY created_at ASC LIMIT ?`,
+      [...scope.params, Math.min(100, Math.max(1, limit))],
     )
     .map(toDelivery);
 
@@ -279,7 +280,14 @@ export function listCardDeliveries(
     conditions.push("status = ?");
     params.push(query.status);
   }
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const scope = departmentMemberCondition(actor, "member_id");
+  const where =
+    conditions.length > 0
+      ? `WHERE ${conditions.join(" AND ")}${scope.sql}`
+      : scope.sql
+        ? `WHERE 1=1${scope.sql}`
+        : "";
+  params.push(...scope.params);
   const limit = Math.min(200, Math.max(1, query.limit ?? 50));
   return db
     .all<CardDeliveryRow>(`${DELIVERY_SELECT} ${where} ORDER BY created_at DESC LIMIT ?`, [
@@ -291,5 +299,9 @@ export function listCardDeliveries(
 
 export function countPendingCardDeliveries(db: Db, actor: ServiceActor): number {
   requirePermission(actor, "cards.send");
-  return db.count("SELECT COUNT(*) FROM card_deliveries WHERE status = 'pending'");
+  const scope = departmentMemberCondition(actor, "member_id");
+  return db.count(
+    `SELECT COUNT(*) FROM card_deliveries WHERE status = 'pending'${scope.sql}`,
+    scope.params,
+  );
 }

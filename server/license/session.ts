@@ -491,18 +491,19 @@ export const READONLY_ALLOWLIST: ReadonlySet<string> = new Set([
 
 /**
  * Returns a short reason key when a RPC must be blocked while hard-locked,
- * else null (allowed). Expired = total lockdown (no reads); tampered/invalid =
- * read-only (restricted pure reads still dispatch).
+ * else null (allowed). Unlicensed/expired = total lockdown (no reads, only
+ * the activation surface); tampered/invalid = read-only (restricted pure
+ * reads still dispatch).
  */
 export function rpcBlockReason(
   service: string,
   fn: string,
-): "expired" | "tampered" | "invalid" | null {
+): "unlicensed" | "expired" | "tampered" | "invalid" | null {
   if (!isHardLocked(current)) return null;
   const ev = evaluate(current);
-  if (ev.name === "expired") {
+  if (ev.name === "unlicensed" || ev.name === "expired") {
     if (FULL_LOCK_ALLOWLIST.has(`${service}.${fn}`)) return null;
-    return "expired";
+    return ev.name;
   }
   if (READONLY_ALLOWLIST.has(`${service}.${fn}`)) return null;
   return ev.name === "tampered" ? "tampered" : "invalid";

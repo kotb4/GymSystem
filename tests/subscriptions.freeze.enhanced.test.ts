@@ -248,7 +248,21 @@ describe("enhanced freeze system - explicit date range", () => {
     expect(checkInAfter.kind).toBe("success");
   });
 
-  it("permits multiple flexible freezes without hard count restrictions", async () => {
+  it("rejects a backdated freeze start (no free days for days already lived)", async () => {
+    const m = await createMember(db, owner, { fullName: "عضو ماضي" });
+    const plan = await createPlan(db, owner, { name: "شهري ماضي", durationDays: 30, price: 200 });
+    const sub = await createSubscription(db, owner, { memberId: m.id, planId: plan.id });
+    const today = todayKey();
+    await expect(
+      freezeSubscription(db, owner, sub.id, {
+        startDate: addDaysKey(today, -5),
+        endDate: addDaysKey(today, 2),
+      }),
+    ).rejects.toMatchObject({ messageKey: "errors.freezeStartDateInvalid" });
+    expect(listSubscriptionFreezes(db, owner, sub.id)).toHaveLength(0);
+  });
+
+  it("enforces the package allowed-freezes count", async () => {
     const { createPackage } = await import("@/core/services/packages.service");
     const pkg = await createPackage(db, owner, {
       name: "باقة تجميد",
@@ -268,11 +282,12 @@ describe("enhanced freeze system - explicit date range", () => {
     const end1 = addDaysKey(today, 1);
     await freezeSubscription(db, owner, sub.id, { endDate: end1 });
     await unfreezeSubscription(db, owner, sub.id);
-    const secondFreeze = await freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 2) });
-    expect(secondFreeze.status).toBe("suspended");
+    await expect(
+      freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 2) }),
+    ).rejects.toMatchObject({ messageKey: "errors.freezeMaxReached" });
   });
 
-  it("permits flexible freeze duration without hard cumulative allowance blocks", async () => {
+  it("enforces the package freeze-allowance days (single and cumulative)", async () => {
     const { createPackage } = await import("@/core/services/packages.service");
     const pkg = await createPackage(db, owner, {
       name: "باقة أيام تجميد",
@@ -290,16 +305,25 @@ describe("enhanced freeze system - explicit date range", () => {
     });
     const today = todayKey();
 
-    db.run("UPDATE member_subscriptions SET frozen_days = 5 WHERE id = ?", [sub.id]);
-
+    // A single freeze longer than the 7-day allowance is rejected.
     await expect(
-      freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 1) })
-    ).resolves.toBeTruthy();
-    await unfreezeSubscription(db, owner, sub.id);
+      freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 29) }),
+    ).rejects.toMatchObject({ messageKey: "errors.freezeAllowanceExhausted" });
 
-    db.run("UPDATE member_subscriptions SET frozen_days = 5 WHERE id = ?", [sub.id]);
-    const flexFreeze = await freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 29) });
-    expect(flexFreeze.status).toBe("suspended");
+    // Consume 5 allowance days, then only 2 remain.
+    await freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 4) });
+    db.run("UPDATE subscription_freezes SET start_date = ? WHERE subscription_id = ?", [
+      addDaysKey(today, -5),
+      sub.id,
+    ]);
+    await unfreezeSubscription(db, owner, sub.id);
+    await expect(
+      freezeSubscription(db, owner, sub.id, { endDate: addDaysKey(today, 2) }),
+    ).rejects.toMatchObject({ messageKey: "errors.freezeAllowanceExhausted" });
+    const withinAllowance = await freezeSubscription(db, owner, sub.id, {
+      endDate: addDaysKey(today, 1),
+    });
+    expect(withinAllowance.status).toBe("suspended");
   });
 
   it("repeated same-day freeze/unfreeze does NOT inflate the expiry (phantom-day guard)", async () => {

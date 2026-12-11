@@ -72,7 +72,7 @@ describe("license policy (state machine)", () => {
     const s = state({ filePresent: false, payload: null });
     expect(evaluate(s).name).toBe("unlicensed");
     expect(needsActivation(s)).toBe(true);
-    expect(isHardLocked(s)).toBe(false);
+    expect(isHardLocked(s)).toBe(true);
   });
 
   it("active while now < expiresAt", () => {
@@ -205,6 +205,18 @@ describe("license session (read-only gate)", () => {
     expect(rpcBlockReason("license", "status")).toBeNull();
     expect(rpcBlockReason("license", "activate")).toBeNull();
     expect(rpcBlockReason("license", "deactivate")).toBeNull();
+    expect(rpcBlockReason("auth", "needsSetup")).toBeNull();
+    expect(canWrite()).toBe(false);
+  });
+
+  it("total-locks ALL RPC while unlicensed — only the activation surface stays", () => {
+    _setSessionForTest({ signatureValid: false, filePresent: false, payload: null, lastActive: null });
+    expect(rpcBlockReason("subscriptions", "createSubscription")).toBe("unlicensed");
+    expect(rpcBlockReason("members", "listMembers")).toBe("unlicensed");
+    expect(rpcBlockReason("dashboard", "getDashboardStats")).toBe("unlicensed");
+    expect(rpcBlockReason("license", "status")).toBeNull();
+    expect(rpcBlockReason("license", "activate")).toBeNull();
+    expect(rpcBlockReason("license", "executeDeveloperAction")).toBeNull();
     expect(rpcBlockReason("auth", "needsSetup")).toBeNull();
     expect(canWrite()).toBe(false);
   });
@@ -358,7 +370,7 @@ describe("license session (read-only gate)", () => {
     expect(rpcBlockReason("subscriptions", "createSubscription")).toBe("tampered");
   });
 
-  it("explicit deactivation clears the marker, so a truly fresh install stays writable", () => {
+  it("explicit deactivation clears the marker and returns to locked unlicensed", () => {
     const db = createTestDb();
     const tmp = mkTmpDir();
     _resetLicenseSession(tmp, db);
@@ -373,7 +385,9 @@ describe("license session (read-only gate)", () => {
     deactivateLicense();
     expect(db.count("SELECT COUNT(*) AS c FROM license_activation")).toBe(0);
     expect(licenseStatus().state).toBe("unlicensed");
-    expect(canWrite()).toBe(true);
+    expect(canWrite()).toBe(false);
+    expect(rpcBlockReason("subscriptions", "createSubscription")).toBe("unlicensed");
+    expect(rpcBlockReason("license", "activate")).toBeNull();
   });
 
   describe("Developer Emergency Actions", () => {

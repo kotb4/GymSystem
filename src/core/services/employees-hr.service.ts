@@ -140,6 +140,8 @@ export interface MonthlySalarySummary {
   unpaidLeaveImpactMinor: number;
   attendedDays: number;
   netMinor: number;
+  /** Deductions beyond what was due this month (net floored at zero); documented, not dropped. */
+  excessDeductionMinor: number;
   alreadyRecorded: boolean;
 }
 
@@ -1136,6 +1138,7 @@ export function monthlySalarySummary(
     unpaidLeaveImpactMinor: amounts.unpaidLeaveImpactMinor,
     attendedDays,
     netMinor: amounts.netMinor,
+    excessDeductionMinor: amounts.excessDeductionMinor,
     alreadyRecorded,
   };
 }
@@ -1152,6 +1155,10 @@ function salaryAmounts(
   advancesMinor: number;
   unpaidLeaveDays: number;
   unpaidLeaveImpactMinor: number;
+  /** Total deductions capped at base + incentives, so net never goes negative. */
+  appliedDeductionMinor: number;
+  /** Deductions beyond base + incentives; kept documented instead of breaking payroll. */
+  excessDeductionMinor: number;
   netMinor: number;
 } {
   const employeeId = str(employee.id);
@@ -1162,10 +1169,11 @@ function salaryAmounts(
   const deductionsMinor = num(
     db.scalar("SELECT COALESCE(SUM(amount_minor),0) FROM employee_deductions WHERE employee_id = ? AND substr(date_key,1,7) = ?", [employeeId, month]),
   );
-  // Unsettled advances due for this month (or earlier open advances)
+  // Unsettled advances due for this month, including remainders carried over
+  // from earlier months when a previous salary could not cover them in full.
   const advancesMinor = num(
     db.scalar(
-      "SELECT COALESCE(SUM(amount_minor - repaid_minor), 0) FROM employee_advances WHERE employee_id = ? AND deduction_month = ? AND status = 'open'",
+      "SELECT COALESCE(SUM(amount_minor - repaid_minor), 0) FROM employee_advances WHERE employee_id = ? AND deduction_month <= ? AND status = 'open'",
       [employeeId, month],
     ),
   );
@@ -1182,6 +1190,9 @@ function salaryAmounts(
   const dailyRate = salaryType === "daily" ? baseMinor : Math.round(baseMinor / 30);
   const unpaidLeaveImpactMinor = unpaidLeaveDays * dailyRate;
 
+  const dueMinor = baseMinor + incentivesMinor;
+  const totalDeductionMinor = deductionsMinor + advancesMinor + unpaidLeaveImpactMinor;
+  const appliedDeductionMinor = Math.min(totalDeductionMinor, dueMinor);
   return {
     baseMinor,
     incentivesMinor,
@@ -1189,7 +1200,9 @@ function salaryAmounts(
     advancesMinor,
     unpaidLeaveDays,
     unpaidLeaveImpactMinor,
-    netMinor: Math.max(0, baseMinor + incentivesMinor - (deductionsMinor + advancesMinor) - unpaidLeaveImpactMinor),
+    appliedDeductionMinor,
+    excessDeductionMinor: totalDeductionMinor - appliedDeductionMinor,
+    netMinor: dueMinor - appliedDeductionMinor,
   };
 }
 
@@ -1221,16 +1234,26 @@ export async function ensureSalariesForMonth(
       assertEmployeeScopedAccess(actor, emp);
       const amounts = salaryAmounts(db, emp, month);
       const id = crypto.randomUUID();
+      // Deductions are capped at what was due (net floors at zero): storing the
+      // uncapped total would violate salaries' net = base + bonus - deduction
+      // CHECK and roll back the whole month's payroll for every employee. The
+      // excess stays documented here (and in the audit log); an advance
+      // remainder stays open and carries into the next month.
+      const notes =
+        amounts.excessDeductionMinor > 0
+          ? `auto; خصم زائد عن مستحق الشهر: ${amounts.excessDeductionMinor} قرش (صافي صفر، والزائد موثق للمراجعة/الترحيل)`
+          : "auto";
       db.run(
-        "INSERT INTO salaries (id, employee_id, period_month, base_amount_minor, bonus_minor, deduction_minor, net_amount_minor, method_code, status, notes, created_by, created_at, updated_at)\nVALUES (?, ?, ?, ?, ?, ?, ?, 'cash', 'pending', 'auto', ?, ?, ?)",
+        "INSERT INTO salaries (id, employee_id, period_month, base_amount_minor, bonus_minor, deduction_minor, net_amount_minor, method_code, status, notes, created_by, created_at, updated_at)\nVALUES (?, ?, ?, ?, ?, ?, ?, 'cash', 'pending', ?, ?, ?, ?)",
         [
           id,
           str(emp.id),
           month,
           amounts.baseMinor,
           amounts.incentivesMinor,
-          amounts.deductionsMinor + amounts.advancesMinor + amounts.unpaidLeaveImpactMinor,
+          amounts.appliedDeductionMinor,
           amounts.netMinor,
+          notes,
           actor.userId,
           nowStamp(),
           nowStamp(),
@@ -1240,6 +1263,7 @@ export async function ensureSalariesForMonth(
         employee: str(emp.full_name),
         period: month,
         netMinor: amounts.netMinor,
+        excessDeductionMinor: amounts.excessDeductionMinor,
       });
       created++;
     }

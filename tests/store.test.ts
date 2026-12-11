@@ -316,7 +316,7 @@ describe("returns", () => {
     ).rejects.toThrow();
   });
 
-  it("blocks returns on credit sales", async () => {
+  it("return on a credit sale reduces the debt instead of paying cash", async () => {
     const m = await member();
     const p = await seedProduct({ stockQty: 5, priceMinor: 10000 });
     const sale = await createSale(db, owner, {
@@ -326,12 +326,15 @@ describe("returns", () => {
       memberId: m.id,
     });
     const item = getSale(db, owner, sale.id).items[0];
-    await expect(
-      returnStoreSale(db, owner, {
-        saleId: sale.id,
-        lines: [{ saleItemId: item.id, qty: 1 }],
-      }),
-    ).rejects.toThrow();
+    const ret = await returnStoreSale(db, owner, {
+      saleId: sale.id,
+      lines: [{ saleItemId: item.id, qty: 1 }],
+    });
+    expect(ret.totalMinor).toBe(10000);
+    const after = getSale(db, owner, sale.id);
+    expect(after.debtStatus).toBe("settled");
+    expect(after.debtRemainingMinor).toBe(0);
+    expect(db.count("SELECT COUNT(*) FROM financial_ledger WHERE entry_type = 'refund'")).toBe(0);
   });
 
   it("voiding a sale after a return restocks only unreturned qty", async () => {
@@ -452,7 +455,7 @@ describe("store reports", () => {
     expect(() => listLowStockProducts(db, reception, {})).toThrow();
   });
 
-  it("allows returning a settled credit sale once fully repaid, and rejects unsettled credit return", async () => {
+  it("unsettled credit return reduces debt; settled credit return refunds cash", async () => {
     const m = await member();
     const p = await seedProduct({ stockQty: 10, priceMinor: 5000 });
     const sale = await createSale(db, owner, {
@@ -464,19 +467,19 @@ describe("store reports", () => {
 
     const item = getSale(db, owner, sale.id).items[0];
 
-    // Unsettled credit sale return must be rejected
-    await expect(
-      returnStoreSale(db, owner, {
-        saleId: sale.id,
-        lines: [{ saleItemId: item.id, qty: 1 }],
-      }),
-    ).rejects.toThrow();
+    // Unsettled credit return reduces the outstanding debt (100.00 -> 50.00)
+    const firstReturn = await returnStoreSale(db, owner, {
+      saleId: sale.id,
+      lines: [{ saleItemId: item.id, qty: 1 }],
+    });
+    expect(firstReturn.totalMinor).toBe(5000);
+    expect(getSale(db, owner, sale.id).debtRemainingMinor).toBe(5000);
 
-    // Now repay the full debt
+    // Now repay the remaining debt
     const debtRow = db.first<{ id: string }>("SELECT id FROM store_debts WHERE sale_id = ?", [sale.id]);
     await repayStoreDebt(db, owner, {
       debtId: debtRow!.id,
-      amountMinor: 10000,
+      amountMinor: 5000,
       methodCode: "cash",
     });
 

@@ -185,7 +185,7 @@ function sumBetween(
       COALESCE(SUM(CASE WHEN l.entry_type = 'refund' THEN l.amount_minor ELSE 0 END), 0) AS refunds,
       COALESCE(SUM(CASE WHEN l.entry_type = 'payment' AND l.ref_table != 'cash_sessions' THEN 1 ELSE 0 END), 0) AS pay_count
     FROM financial_ledger l
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
+    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
     LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
     LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
     LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
@@ -213,7 +213,7 @@ function methodBreakdown(db: Db, fromStamp: string, toStamp: string): MethodBrea
       COALESCE(SUM(CASE WHEN l.direction = -1 AND l.ref_table != 'cash_sessions' AND l.entry_type NOT IN ('refund', 'reversal_expense') THEN l.amount_minor ELSE 0 END), 0) AS outflow
     FROM financial_ledger l
     LEFT JOIN payment_methods pm ON pm.code = l.method_code
-    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
+    LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
     LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
     LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
     LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id
@@ -291,7 +291,7 @@ export function getPaymentMethodsBreakdown(
        COUNT(*) AS cnt
      FROM financial_ledger l
      LEFT JOIN payment_methods pm ON pm.code = l.method_code
-     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id = _lp.id
+     LEFT JOIN payments _lp ON l.ref_table = 'payments' AND l.ref_id IN (_lp.id, 'void:' || _lp.id, 'cancel:' || _lp.id)
      LEFT JOIN member_subscriptions _ls ON _lp.subscription_id = _ls.id AND _ls.status = 'cancelled'
      LEFT JOIN payment_refunds _lr ON l.ref_table = 'payment_refunds' AND l.ref_id = _lr.id
      LEFT JOIN payments _lpr ON _lr.payment_id = _lpr.id

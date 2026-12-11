@@ -22,18 +22,24 @@ export interface AppDirs {
 }
 
 /**
- * Default bind address: 0.0.0.0 listens on all interfaces (localhost, LAN, and
- * Tailscale mesh VPN) so remote branch sync and client devices can reach the server.
+ * Default bind address: loopback only (127.0.0.1), so a single-branch install
+ * is never reachable from the LAN/Tailscale by default (ADR-023). Network
+ * exposure is an explicit opt-in: set `GYMGATE_HOST=0.0.0.0` (or
+ * `GYMSYSTEM_HOST=0.0.0.0`) when branch sync / LAN clients must reach this
+ * server. Deliberately NOT auto-opened from the sync configuration:
+ * `auto_sync_enabled` and the multibranch feature flag both default to on,
+ * so deriving the bind host from them would expose single-branch installs.
  * Sensitive first-run setup routes remain loopback-only via
- * isDirectPhysicalLocalRequest() (ADR-035). Opt into loopback-only explicitly via
- * `GYMGATE_HOST=127.0.0.1` or `GYMSYSTEM_HOST=127.0.0.1`.
+ * isDirectPhysicalLocalRequest() (ADR-035) even when opted into the network.
  */
-export const DEFAULT_HTTP_HOST = "0.0.0.0";
+export const DEFAULT_HTTP_HOST = "127.0.0.1";
 
-/** Resolve the bind host: env override wins, else loopback default. */
+/** Resolve the bind host: first non-empty override/env wins, else loopback. */
 export function resolveHttpHost(override?: string): string {
-  const candidate = override ?? process.env.GYMGATE_HOST ?? process.env.GYMSYSTEM_HOST;
-  return candidate && candidate.trim() !== "" ? candidate.trim() : DEFAULT_HTTP_HOST;
+  for (const candidate of [override, process.env.GYMGATE_HOST, process.env.GYMSYSTEM_HOST]) {
+    if (candidate && candidate.trim() !== "") return candidate.trim();
+  }
+  return DEFAULT_HTTP_HOST;
 }
 
 function resolveRoot(): string {

@@ -11,6 +11,7 @@ export const auth = defineService({
         { userId: actor.userId, username: actor.username },
         current,
         next,
+        actor.sessionTokenHash,
       )) as Fn,
     actor: true,
   },

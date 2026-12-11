@@ -5,6 +5,11 @@ import { getLocalBranchPrefix } from "@/core/branch";
 import type { Db, Row } from "@/db/engine";
 import { recordAudit } from "./audit.service";
 import { getMemberRowById } from "./members.service";
+import {
+  assertDepartmentAccess,
+  departmentMemberCondition,
+  memberDepartmentById,
+} from "./department";
 
 export type CardStatus = "available" | "assigned" | "lost" | "blocked";
 export type CardKind = "physical" | "virtual";
@@ -75,6 +80,11 @@ export function getCardById(db: Db, cardId: string): CardRow | null {
   return db.first<CardRow>("SELECT * FROM cards WHERE id = ?", [cardId]);
 }
 
+/** Department gate for a card already assigned to a member (unassigned = general). */
+function assertCardDepartmentAccess(db: Db, actor: ServiceActor, card: CardRow): void {
+  if (card.member_id) assertDepartmentAccess(actor, memberDepartmentById(db, card.member_id));
+}
+
 /**
  * Creates (or returns) the member's virtual card whose barcode equals their
  * member code. Idempotent: two members never share a virtual card because
@@ -116,6 +126,7 @@ export async function createVirtualCard(
   requirePermission(actor, "cards.assign");
   const member = getMemberRowById(db, memberId);
   if (!member) throw errNotFound("errors.memberNotFound");
+  assertDepartmentAccess(actor, member.department);
   if (member.status === "archived") throw errValidation("errors.memberArchived");
 
   return db.transaction(() => {
@@ -170,6 +181,7 @@ export async function assignCardByBarcode(
   const barcode = assertBarcodeFormat(input.barcodeValue);
   const member = getMemberRowById(db, input.memberId);
   if (!member) throw errNotFound("errors.memberNotFound");
+  assertDepartmentAccess(actor, member.department);
   if (member.status === "archived") throw errValidation("errors.memberArchived");
 
   const stamp = nowStamp();
@@ -198,6 +210,8 @@ export async function assignCardByBarcode(
         return { card: toCard(card), registeredNew };
       }
       const holder = card.member_id ? getMemberRowById(db, card.member_id) : null;
+      // Do not leak the other section's holder name in the conflict error.
+      if (holder) assertDepartmentAccess(actor, holder.department);
       throw errConflict("errors.cardAssignedOther", {
         barcode,
         holderName: holder?.full_name ?? "",
@@ -226,6 +240,7 @@ export async function unassignCard(
   requirePermission(actor, "cards.unassign");
   const card = getCardById(db, cardId);
   if (!card) throw errNotFound("errors.cardNotFound");
+  assertCardDepartmentAccess(db, actor, card);
   if (card.status !== "assigned") throw errValidation("errors.cardNotAssigned");
 
   await db.transaction(async () => {
@@ -246,6 +261,7 @@ export async function reportCardLost(
   requirePermission(actor, "cards.report_lost");
   const card = getCardById(db, cardId);
   if (!card) throw errNotFound("errors.cardNotFound");
+  assertCardDepartmentAccess(db, actor, card);
   if (card.status === "lost") return toCard(card);
 
   await db.transaction(async () => {
@@ -266,6 +282,7 @@ export async function setCardBlocked(
   requirePermission(actor, "cards.block");
   const card = getCardById(db, cardId);
   if (!card) throw errNotFound("errors.cardNotFound");
+  assertCardDepartmentAccess(db, actor, card);
   const targetStatus: CardStatus = blocked ? "blocked" : card.member_id ? "assigned" : "available";
   if (card.status === targetStatus && !(blocked && card.status === "blocked")) {
     return toCard(card);
@@ -329,7 +346,14 @@ export function listCards(
     params.push(like, like, like);
   }
 
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const scope = departmentMemberCondition(actor, "c.member_id");
+  const where =
+    conditions.length > 0
+      ? `WHERE ${conditions.join(" AND ")}${scope.sql}`
+      : scope.sql
+        ? `WHERE 1=1${scope.sql}`
+        : "";
+  params.push(...scope.params);
   const total = db.count(`SELECT COUNT(*) FROM cards c LEFT JOIN members m ON m.id = c.member_id ${where}`, params);
   const rows = db.all<CardJoinRow>(
     `SELECT c.*, m.member_code AS member_code, m.full_name AS full_name, m.phone AS phone\nFROM cards c LEFT JOIN members m ON m.id = c.member_id\n${where} ORDER BY c.created_at DESC LIMIT ? OFFSET ?`,
@@ -349,6 +373,7 @@ export function listCards(
 
 export function listMemberCards(db: Db, actor: ServiceActor, memberId: string): CardWithMember[] {
   requirePermission(actor, "cards.view");
+  assertDepartmentAccess(actor, memberDepartmentById(db, memberId));
   return db
     .all<CardJoinRow>(
       "SELECT c.*, m.member_code AS member_code, m.full_name AS full_name, m.phone AS phone\nFROM cards c LEFT JOIN members m ON m.id = c.member_id\nWHERE c.member_id = ? ORDER BY c.assigned_at DESC",
@@ -369,6 +394,7 @@ export interface CardStats {
 
 export function getCardStats(db: Db, actor: ServiceActor): CardStats {
   requirePermission(actor, "cards.view");
+  const scope = departmentMemberCondition(actor, "c.member_id");
   const row = db.first<{
     total: number;
     assigned: number;
@@ -386,7 +412,8 @@ export function getCardStats(db: Db, actor: ServiceActor): CardStats {
       COALESCE(SUM(CASE WHEN kind = 'physical' THEN 1 ELSE 0 END), 0) AS physical,
       COALESCE(SUM(CASE WHEN status = 'lost' THEN 1 ELSE 0 END), 0) AS lost,
       COALESCE(SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END), 0) AS blocked
-    FROM cards`,
+    FROM cards c WHERE 1=1${scope.sql}`,
+    scope.params,
   );
   return {
     total: Number(row?.total ?? 0),
@@ -568,6 +595,7 @@ export async function deleteCard(
 
   const card = getCardById(db, cardId);
   if (!card) throw errNotFound("errors.cardNotFound");
+  assertCardDepartmentAccess(db, actor, card);
 
   if (card.kind === "virtual") {
     throw errConflict("errors.cardVirtualCannotDelete");

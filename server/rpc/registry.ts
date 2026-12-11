@@ -1,5 +1,9 @@
 import { toAppError, AppError, errForbidden, errLicenseLocked } from "../../src/core/errors";
-import type { ServiceActor } from "../../src/core/permissions";
+import {
+  requirePermission,
+  type Permission,
+  type ServiceActor,
+} from "../../src/core/permissions";
 import { getDbContext, logLine } from "../context";
 import { rpcBlockReason, refreshLicenseClock, READONLY_ALLOWLIST } from "../license/session";
 import {
@@ -128,6 +132,19 @@ export const REGISTRY: Record<string, Record<string, Exposed>> = {
   beltGradings,
   whatsappBot,
   managerOverride,
+};
+
+/**
+ * Permission guards enforced by invokeRpc for operations whose service
+ * function takes no actor and performs no check of its own. Attendance
+ * count/series were p() — callable without a login and leaking gym
+ * attendance statistics. Guarded here because the attendance domain files
+ * are owned by parallel work; the anonymous actor (trainer role) fails
+ * checkin.view_history, reception/manager/owner pass.
+ */
+export const RPC_PERMISSION_GUARDS: Record<string, Permission> = {
+  "attendance.countCheckInsOnDate": "checkin.view_history",
+  "attendance.attendanceSeries": "checkin.view_history",
 };
 
 export interface SerializedError {
@@ -303,8 +320,14 @@ export async function invokeRpc(
     if (!service || !Object.hasOwn(service, fnName)) throw errForbidden();
     const exposed = service[fnName];
     if (!exposed || typeof exposed.fn !== "function") throw errForbidden();
+    const guard = RPC_PERMISSION_GUARDS[`${serviceName}.${fnName}`];
+    if (guard) requirePermission(actor, guard);
     const blocked = rpcBlockReason(serviceName, fnName);
-    if (blocked) throw errLicenseLocked(blocked);
+    // Developer account stays usable before activation (owner decision);
+    // every other actor is fully locked while unlicensed.
+    if (blocked && !(blocked === "unlicensed" && actor.isDeveloper === true)) {
+      throw errLicenseLocked(blocked);
+    }
 
     const flags = readPublicFeatureFlags(db);
     const serviceFlag = SERVICE_FEATURE_MAP[serviceName];

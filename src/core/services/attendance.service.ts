@@ -700,7 +700,13 @@ export function deleteAttendance(
   );
   if (!row) throw errNotFound("errors.attendanceNotFound");
   db.transaction(() => {
-    db.run("UPDATE attendance SET deleted_at = ? WHERE id = ?", [nowStamp(), attendanceId]);
+    // Idempotent: only the first delete (deleted_at NULL -> stamp) refunds
+    // the session; a repeated delete must not refund it again.
+    const updated = db.run(
+      "UPDATE attendance SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+      [nowStamp(), attendanceId],
+    );
+    if (Number(updated.changes) !== 1) return;
     if (row.subscription_id) {
       db.run(
         "UPDATE member_subscriptions SET sessions_used = MAX(0, sessions_used - 1), updated_at = ? WHERE id = ? AND sessions_total IS NOT NULL",
@@ -726,7 +732,13 @@ export function restoreAttendance(
   );
   if (!row) throw errNotFound("errors.attendanceNotFound");
   db.transaction(() => {
-    db.run("UPDATE attendance SET deleted_at = NULL WHERE id = ?", [attendanceId]);
+    // Idempotent: only restoring an actually-deleted row re-consumes the
+    // session; restoring a live (or already-restored) row is a no-op.
+    const updated = db.run(
+      "UPDATE attendance SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
+      [attendanceId],
+    );
+    if (Number(updated.changes) !== 1) return;
     if (row.subscription_id) {
       db.run(
         "UPDATE member_subscriptions SET sessions_used = sessions_used + 1, updated_at = ? WHERE id = ? AND sessions_total IS NOT NULL",
